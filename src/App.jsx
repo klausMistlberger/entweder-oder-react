@@ -1,152 +1,110 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './App.css';
 import '@theme-toggles/react/css/Expand.css';
 import { Expand } from '@theme-toggles/react';
-import { nanoid } from 'nanoid';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
+import { EMPTY_OUTPUT, pickResult } from './lib/decision';
+import { shareLink } from './lib/share';
+import { buildShareUrl, parseShareParams } from './lib/shareUrl';
+
+const createOption = (value = '') => ({
+  id: crypto.randomUUID(),
+  value,
+  placeholder: '•••',
+});
+
+const SHARE_STATUS = {
+  shared: '',
+  cancelled: '',
+  copied: 'Link copied',
+  failed: 'Could not share this link',
+};
+
+const countFilled = (values) =>
+  values.filter((value) => value.trim() !== '').length;
 
 const App = () => {
-  const initialOptions = [
-    { id: nanoid(), value: '', placeholder: '•••' },
-    { id: nanoid(), value: '', placeholder: '•••' },
-  ];
-  const initialOutput = '•••';
+  const [options, setOptions] = useState(() => {
+    const values = parseShareParams(window.location.search);
+    return values
+      ? values.map(createOption)
+      : [createOption(), createOption()];
+  });
+  const [output, setOutput] = useState(EMPTY_OUTPUT);
+  const [shareStatus, setShareStatus] = useState('');
+  const [darkMode, setDarkMode] = useState(() =>
+    document.body.classList.contains('dark-mode')
+  );
 
-  const [options, setOptions] = useState(initialOptions);
-  const [output, setOutput] = useState(initialOutput);
+  const inputRefs = useRef(new Map());
+  const focusId = useRef(null);
 
-  const createOption = useCallback(() => {
-    return { id: nanoid(), value: '', placeholder: '•••' };
-  }, []);
-
-  const getQueryParams = useCallback(() => {
-    const urlSearchParams = new URLSearchParams(window.location.search);
-    const params = Object.fromEntries(urlSearchParams.entries());
-    const values = Object.values(params);
-    if (values.length >= 2) {
-      const queryOptions = values.map((value) => createOption(value));
-      setOptions(queryOptions);
-    }
-  }, [createOption]);
-
-  const getInitialDarkMode = () => {
-    const savedDarkMode = localStorage.getItem('darkMode');
-    return savedDarkMode !== null ? JSON.parse(savedDarkMode) : true;
-  };
-
-  const [darkMode, setDarkMode] = useState(getInitialDarkMode);
-
-  useEffect(() => {
-    getQueryParams();
-    const savedDarkMode = JSON.parse(localStorage.getItem('darkMode'));
-    if (savedDarkMode !== null) setDarkMode(savedDarkMode);
-  }, [getQueryParams]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.setItem('darkMode', JSON.stringify(darkMode));
-    darkMode
-      ? document.body.classList.add('dark-mode')
-      : document.body.classList.remove('dark-mode');
+    document.body.classList.toggle('dark-mode', darkMode);
   }, [darkMode]);
 
-  const optionChangeHandler = (event) => {
-    const elementToUpdate = options.find(
-      (option) => option.id === event.target.id
-    );
-    elementToUpdate.value = event.target.value;
-    const changeIndex = options.findIndex(
-      (element) => element === elementToUpdate
-    );
+  useEffect(() => {
+    if (focusId.current === null) return;
+    inputRefs.current.get(focusId.current)?.focus();
+    focusId.current = null;
+  }, [options]);
 
-    setOptions((prevValues) => {
-      const newValues = [...prevValues];
-      newValues[changeIndex] = elementToUpdate;
-      return newValues;
-    });
+  const setInputRef = (id, element) => {
+    if (element) inputRefs.current.set(id, element);
+    else inputRefs.current.delete(id);
+  };
+
+  const optionChangeHandler = (event) => {
+    const { id, value } = event.target;
+    setOptions((prev) =>
+      prev.map((option) => (option.id === id ? { ...option, value } : option))
+    );
   };
 
   const addOption = () => {
-    setOptions((prevOptions) => [...prevOptions, createOption()]);
+    const option = createOption();
+    focusId.current = option.id;
+    setOptions((prev) => [...prev, option]);
   };
 
-  const removeOption = (event) => {
-    const id = event.target.getAttribute('data-id');
-    const deleteIndex = options.findIndex((element) => element.id === id);
-    setOptions((prevValues) => {
-      const newValues = [...prevValues];
-      newValues.splice(deleteIndex, 1);
-      return newValues;
-    });
-  };
-
-  const createQueryUrl = () => {
-    const queryArray = options.map(
-      (option, index) => `${index}=${option.value}`
-    );
-    const queryString = `?${queryArray.join('&')}`;
-    const url = window.location.href.split('?')[0];
-    const queryUrl = url + queryString;
-    return queryUrl;
-  };
-
-  const setQueryParams = () => {
-    if (options[0].value !== '' && options[1].value !== '') {
-      const queryUrl = createQueryUrl();
-      window.history.replaceState(null, '', queryUrl);
-    }
+  const removeOption = (id) => {
+    const index = options.findIndex((option) => option.id === id);
+    const remaining = options.filter((option) => option.id !== id);
+    focusId.current = remaining[Math.min(index, remaining.length - 1)].id;
+    setOptions((prev) => prev.filter((option) => option.id !== id));
   };
 
   const clickGoHandler = () => {
-    const factor = 30;
-    const seedLength = options.length * factor + 1;
-
-    const seed = Math.floor(Math.random() * seedLength) + 1;
-    const select = Math.floor(seed / factor);
-
-    setQueryParams();
-    setOutput(() => {
-      if (select === options.length) {
-        return 'IDK, decide for yourself! 😘';
-      }
-      if (options[select].value !== '') {
-        return options[select].value;
-      }
-      return initialOutput;
-    });
+    const values = options.map((option) => option.value);
+    setOutput(pickResult(values));
+    if (countFilled(values) >= 2) {
+      window.history.replaceState(null, '', buildShareUrl(values));
+    }
   };
 
   const clickResetHandler = () => {
-    setOptions(initialOptions);
-    setOutput(initialOutput);
-    const url = window.location.href.split('?')[0];
-    window.history.replaceState(null, '', url);
+    setOptions([createOption(), createOption()]);
+    setOutput(EMPTY_OUTPUT);
+    setShareStatus('');
+    window.history.replaceState(null, '', window.location.pathname);
   };
 
-  const clickShareHandler = () => {
-    let shareData = {
-      title: 'Decide For Me',
-      text: 'https://decideforme.net/',
-      url: 'https://decideforme.net/',
-    };
-
-    try {
-      if (options[0].value !== '' && options[1].value !== '') {
-        shareData.text = createQueryUrl();
-        shareData.url = createQueryUrl();
-        navigator.share(shareData);
-      } else {
-        navigator.share(shareData);
-      }
-    } catch (error) {
-      alert('Sharing not supported');
-    }
+  const clickShareHandler = async () => {
+    const values = options.map((option) => option.value);
+    const url =
+      countFilled(values) >= 2
+        ? buildShareUrl(values)
+        : window.location.origin + '/';
+    setShareStatus(SHARE_STATUS[await shareLink(url)]);
   };
 
   const inputs = options.map((option) => (
     <Input
       key={option.id}
       id={option.id}
+      inputRef={(element) => setInputRef(option.id, element)}
       placeholder={option.placeholder}
       value={option.value}
       onChange={optionChangeHandler}
@@ -196,6 +154,9 @@ const App = () => {
           Share
         </button>
       </div>
+      <p className="share-status" role="status">
+        {shareStatus}
+      </p>
     </div>
   );
 };

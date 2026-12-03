@@ -9,7 +9,11 @@
     <title>DFM</title>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run EOX.</noscript>
+    <script>
+      if (localStorage.getItem('darkMode') !== 'false')
+        document.body.classList.add('dark-mode');
+    </script>
+    <noscript>You need to enable JavaScript to run Decide for Me.</noscript>
     <div id="root"></div>
   </body>
 </html>

@@ -7,7 +7,6 @@ const ButtonRemove = (props) => {
       type="button"
       title="remove option"
       onClick={props.onRemove}
-      data-id={props.id}
       className={`${classes['remove-button']} shadow`}
     >
       -

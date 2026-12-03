@@ -10,12 +10,13 @@ const Input = (props) => {
         className={`${classes.input} shadow`}
         placeholder={props.placeholder}
         id={props.id}
+        ref={props.inputRef}
         onChange={props.onChange}
         value={props.value}
       />
 
       {props.options > 2 && (
-        <ButtonRemove onRemove={props.removeOption} id={props.id} />
+        <ButtonRemove onRemove={() => props.removeOption(props.id)} />
       )}
     </div>
   );
