@@ -23,7 +23,7 @@ npm ci
 npm run dev           # dev server on :3000 (`npm start` is an alias)
 npm run build         # production build into dist/
 npm run preview       # serve dist/ on :3000
-npm test              # Vitest, once
+npm test              # Vitest, once (test:watch for watch mode)
 npm run typecheck     # tsc for app, node config and service worker
 npm run lint          # ESLint
 npm run format        # prettier --write (format:check only checks)
