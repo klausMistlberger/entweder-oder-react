@@ -15,6 +15,16 @@ const Result = ({ text }: ResultProps) => {
       <h2 className={classes.result} tabIndex={-1} ref={headingRef}>
         {text}
       </h2>
+      <div className={classes.burst} aria-hidden="true">
+        <span className={classes.ring} />
+        {Array.from({ length: 8 }, (_, i) => (
+          <span
+            className={classes.spark}
+            style={{ '--angle': `${i * 45}deg` } as React.CSSProperties}
+            key={i}
+          />
+        ))}
+      </div>
     </section>
   );
 };
