@@ -1,0 +1,21 @@
+.result {
+  margin-top: 1em;
+  margin-bottom: 1em;
+  font-size: 2em;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-color);
+  position: relative;
+}
+
+.result::after {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 120%;
+  background-color: var(--text-color);
+  transform: perspective(1em) rotateX(45deg) scale(1, 0.3) translateZ(8px);
+  filter: blur(0.75em);
+}

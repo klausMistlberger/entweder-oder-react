@@ -4,11 +4,13 @@ import '@theme-toggles/react/styles/expand.css';
 import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
+import Result from './components/Result';
 import { EMPTY_OUTPUT, filledValues, pickResult } from './lib/decision';
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 
 type Option = { id: string; value: string; placeholder: string };
+type View = 'options' | 'result';
 
 const createOption = (value = ''): Option => ({
   id: crypto.randomUUID(),
@@ -29,6 +31,8 @@ const App = () => {
     return values ? values.map(createOption) : [createOption(), createOption()];
   });
   const [output, setOutput] = useState(EMPTY_OUTPUT);
+  const [view, setView] = useState<View>('options');
+  const [roll, setRoll] = useState(0);
   const [shareStatus, setShareStatus] = useState('');
   const [darkMode, setDarkMode] = useState(() =>
     document.body.classList.contains('dark-mode'),
@@ -36,6 +40,41 @@ const App = () => {
 
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
   const focusId = useRef<string | null>(null);
+  const goButtonRef = useRef<HTMLButtonElement>(null);
+  const rollRef = useRef(roll);
+  const prevViewRef = useRef<View>(view);
+
+  useEffect(() => {
+    rollRef.current = roll;
+  }, [roll]);
+
+  useEffect(() => {
+    if (window.history.state?.view === 'result') {
+      window.history.replaceState(null, '', window.location.href);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      if (event.state?.view === 'result' && rollRef.current > 0) {
+        setView('result');
+      } else if (event.state?.view === 'result') {
+        setView('options');
+        window.history.replaceState(null, '', window.location.href);
+      } else {
+        setView('options');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (prevViewRef.current === 'result' && view === 'options') {
+      goButtonRef.current?.focus();
+    }
+    prevViewRef.current = view;
+  }, [view]);
 
   useLayoutEffect(() => {
     localStorage.setItem('darkMode', JSON.stringify(darkMode));
@@ -55,6 +94,7 @@ const App = () => {
 
   const optionChangeHandler = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = event.target;
+    setRoll(0);
     setOptions((prev) =>
       prev.map((option) => (option.id === id ? { ...option, value } : option)),
     );
@@ -63,6 +103,7 @@ const App = () => {
   const addOption = () => {
     const option = createOption();
     focusId.current = option.id;
+    setRoll(0);
     setOptions((prev) => [...prev, option]);
   };
 
@@ -71,20 +112,38 @@ const App = () => {
     const remaining = options.filter((option) => option.id !== id);
     focusId.current =
       remaining[Math.min(index, remaining.length - 1)]?.id ?? null;
+    setRoll(0);
     setOptions((prev) => prev.filter((option) => option.id !== id));
   };
 
   const clickGoHandler = () => {
     const values = options.map((option) => option.value);
+    if (filledValues(values).length === 0) return;
     setOutput(pickResult(values));
-    if (filledValues(values).length >= 2) {
-      window.history.replaceState(null, '', buildShareUrl(values));
-    }
+    setRoll((r) => r + 1);
+    setView('result');
+    window.history.pushState(
+      { view: 'result' },
+      '',
+      filledValues(values).length >= 2
+        ? buildShareUrl(values)
+        : window.location.href,
+    );
+  };
+
+  const clickAgainHandler = () => {
+    setOutput(pickResult(options.map((option) => option.value)));
+    setRoll((r) => r + 1);
+  };
+
+  const clickBackHandler = () => {
+    window.history.back();
   };
 
   const clickResetHandler = () => {
     setOptions([createOption(), createOption()]);
     setOutput(EMPTY_OUTPUT);
+    setRoll(0);
     setShareStatus('');
     window.history.replaceState(null, '', window.location.pathname);
   };
@@ -126,29 +185,50 @@ const App = () => {
       </header>
       <h1>Decide for Me</h1>
 
-      <form className="form">
-        {inputs}
-        <AddOptionButton onClick={addOption} />
-        <button
-          type="button"
-          className="result-button shadow"
-          onClick={clickGoHandler}
-        >
-          GO
-        </button>
-      </form>
-      <div className="output" aria-live="polite">
-        {output}
-      </div>
+      {view === 'options' ? (
+        <form className="form">
+          {inputs}
+          <AddOptionButton onClick={addOption} />
+          <button
+            type="button"
+            className="result-button shadow"
+            ref={goButtonRef}
+            onClick={clickGoHandler}
+          >
+            GO
+          </button>
+        </form>
+      ) : (
+        <>
+          <Result key={roll} text={output} />
+          <button
+            type="button"
+            className="result-button shadow"
+            onClick={clickAgainHandler}
+          >
+            Again
+          </button>
+        </>
+      )}
 
       <div className="utility-button-container">
-        <button
-          type="button"
-          className="utility-button reset-button shadow"
-          onClick={clickResetHandler}
-        >
-          Reset
-        </button>
+        {view === 'options' ? (
+          <button
+            type="button"
+            className="utility-button reset-button shadow"
+            onClick={clickResetHandler}
+          >
+            Reset
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="utility-button back-button shadow"
+            onClick={clickBackHandler}
+          >
+            Back
+          </button>
+        )}
         <button
           type="button"
           className="utility-button share-button shadow"

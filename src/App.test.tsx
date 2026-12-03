@@ -1,10 +1,16 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import { IDK_TEXT } from './lib/decision';
 
 const option = (n: number) => screen.getByLabelText(`Option ${n}`);
 const button = (name: string) => screen.getByRole('button', { name });
+const heading = () => screen.getByRole('heading', { level: 2 });
+const values = () =>
+  screen
+    .getAllByRole('textbox')
+    .map((input) => (input as HTMLInputElement).value);
 
 const fillTwo = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.type(option(1), 'A');
@@ -40,29 +46,212 @@ describe('App', () => {
     expect(option(2)).toHaveFocus();
   });
 
-  it('shows the picked option on GO and writes the share query', async () => {
+  it('shows the result on its own screen on GO', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    const length = window.history.length;
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('GO'));
+    expect(heading()).toHaveTextContent('A');
+    expect(heading()).toHaveFocus();
+    expect(screen.queryByLabelText('Option 1')).toBeNull();
+    expect(window.location.search).toBe('?0=A&1=B');
+    expect(window.history.state).toEqual({ view: 'result' });
+    expect(window.history.length).toBe(length + 1);
+  });
+
+  it('returns to the unchanged options on Back', async () => {
     const user = userEvent.setup();
     render(<App />);
     await fillTwo(user);
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
     await user.click(button('GO'));
-    expect(screen.getByText('A')).toHaveClass('output');
-    expect(window.location.search).toBe('?0=A&1=B');
+    await user.click(button('Back'));
+    expect(await screen.findByLabelText('Option 1')).toHaveValue('A');
+    expect(option(2)).toHaveValue('B');
+    expect(button('GO')).toHaveFocus();
   });
 
-  it('resets inputs, output and the URL query', async () => {
+  it('re-rolls and remounts the result on Again', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0.9)
+      .mockReturnValueOnce(0.01)
+      .mockReturnValueOnce(0.02);
+    await user.click(button('GO'));
+    expect(heading()).toHaveTextContent('A');
+    const length = window.history.length;
+    const first = heading();
+
+    await user.click(button('Again'));
+    expect(heading()).toHaveTextContent('A');
+    expect(heading()).not.toBe(first);
+    expect(heading()).toHaveFocus();
+
+    await user.click(button('Again'));
+    expect(heading()).toHaveTextContent('B');
+    expect(heading()).toHaveFocus();
+
+    await user.click(button('Again'));
+    expect(heading()).toHaveTextContent(IDK_TEXT);
+    const idk = heading();
+    expect(idk).toHaveFocus();
+
+    await user.click(button('Again'));
+    expect(heading()).toHaveTextContent(IDK_TEXT);
+    expect(heading()).not.toBe(idk);
+    expect(heading()).toHaveFocus();
+    expect(window.history.length).toBe(length);
+  });
+
+  it('stays on the options for empty and whitespace-only inputs', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const length = window.history.length;
+    await user.click(button('GO'));
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    await user.type(option(1), '   ');
+    await user.type(option(2), '   ');
+    await user.click(button('GO'));
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(window.history.state).toBeNull();
+    expect(window.history.length).toBe(length);
+  });
+
+  it('shows a single filled option without writing the share query', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), 'A');
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('GO'));
+    expect(heading()).toHaveTextContent('A');
+    expect(window.location.search).toBe('');
+    await user.click(button('Back'));
+    expect(await screen.findByLabelText('Option 1')).toHaveValue('A');
+  });
+
+  it('treats a picked "•••" option as a real result', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), '•••');
+    await user.type(option(2), 'B');
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('GO'));
+    expect(heading()).toHaveTextContent('•••');
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
+    act(() => {
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      );
+    });
+    expect(heading()).toHaveTextContent('•••');
+  });
+
+  it.each([
+    [
+      'an edit',
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(option(1), 'C');
+      },
+      ['AC', 'B'],
+    ],
+    [
+      'Add option',
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(button('Add option'));
+      },
+      ['A', 'B', ''],
+    ],
+    [
+      'Reset',
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.click(button('Reset'));
+      },
+      ['', ''],
+    ],
+  ])('discards the result on Forward after %s', async (_, change, expected) => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('GO'));
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
+    await change(user);
+    window.history.replaceState({ view: 'result' }, '');
+    act(() => {
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      );
+    });
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(values()).toEqual(expected);
+    expect(window.history.state).toBeNull();
+  });
+
+  it('shows the options from the query when reloaded on the result entry', () => {
+    window.history.replaceState({ view: 'result' }, '', '/?0=Tea&1=Coffee');
+    render(<App />);
+    expect(option(1)).toHaveValue('Tea');
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(window.history.state).toBeNull();
+  });
+
+  it('resets inputs and the URL query', async () => {
     window.history.replaceState(null, '', '/?0=Tea&1=Coffee');
     const user = userEvent.setup();
     render(<App />);
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
     await user.click(button('GO'));
-    expect(screen.getByText('Tea')).toHaveClass('output');
+    expect(heading()).toHaveTextContent('Tea');
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
     await user.click(button('Reset'));
     expect(option(1)).toHaveValue('');
     expect(option(2)).toHaveValue('');
-    expect(screen.getByText('•••')).toHaveClass('output');
     expect(window.location.search).toBe('');
   });
+
+  it.each([
+    ['copies the link', () => Promise.resolve(), 'Link copied'],
+    [
+      'reports a failed copy',
+      () => Promise.reject(new Error('denied')),
+      'Could not share this link',
+    ],
+  ])(
+    '%s from the result screen when share is unavailable',
+    async (_, copy, status) => {
+      const user = userEvent.setup();
+      const writeText = vi.fn<(text: string) => Promise<void>>(copy);
+      Object.defineProperty(navigator, 'share', {
+        value: undefined,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText },
+        configurable: true,
+      });
+      render(<App />);
+      await fillTwo(user);
+      vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+      await user.click(button('GO'));
+      await user.click(button('Share'));
+      expect(await screen.findByRole('status')).toHaveTextContent(status);
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/?0=A&1=B`,
+      );
+    },
+  );
 
   it('copies the link and shows a status when share is unavailable', async () => {
     const user = userEvent.setup();

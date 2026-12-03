@@ -59,29 +59,6 @@ form {
   background-color: var(--result-button-hover-color);
 }
 
-.output {
-  margin-top: 1em;
-  margin-bottom: 1em;
-  font-size: 2em;
-  font-weight: 700;
-  text-align: center;
-  color: var(--text-color);
-  position: relative;
-}
-
-.output::after {
-  content: '';
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  left: 0;
-  top: 120%;
-  /* color: var(--text-color); */
-  background-color: var(--text-color);
-  transform: perspective(1em) rotateX(45deg) scale(1, 0.3) translateZ(8px);
-  filter: blur(0.75em);
-}
-
 button {
   font-family: var(--font-family);
   margin: 0;
@@ -121,6 +98,16 @@ button {
 
 .share-button:hover {
   background-color: var(--share-button-hover-color);
+}
+
+.back-button {
+  background-color: var(--input-color);
+  color: var(--text-color);
+  border: 1px solid var(--text-color);
+}
+
+.back-button:hover {
+  background-color: var(--input-focus-color);
 }
 
 .utility-button-container {
