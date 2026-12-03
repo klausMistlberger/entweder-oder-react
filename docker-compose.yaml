@@ -1,22 +1,51 @@
 services:
   decideforme:
     build:
+      context: .
       target: prod
-    ports:
-      - 3000:3000
+    container_name: decideforme
+    expose:
+      - ${APP_PORT}
     restart: always
     networks:
       - app-network
+    depends_on:
+      - proxy
 
   proxy:
-    image: nginx:latest
+    image: nginx:stable
+    container_name: proxy
     ports:
       - 80:80
+      - 443:443
     restart: always
     volumes:
       - ./nginx/config.conf:/etc/nginx/conf.d/config.conf
+      - certbot_conf:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
     networks:
       - app-network
+      - cert-network
+    depends_on:
+      - certbot
+
+  certbot:
+    image: certbot/dns-route53
+    container_name: certbot
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - certbot_conf:/etc/letsencrypt:rw
+      - certbot_www:/var/www/certbot:rw
+    networks:
+      - cert-network
+    command: certonly --dns-route53 -d ${APP_DOMAIN} -d ${APP_DOMAIN_WWW} -m ${CERT_MAIL} --agree-tos --non-interactive --keep-until-expiring
+
+volumes:
+  certbot_conf:
+  certbot_www:
 
 networks:
   app-network:
+  cert-network:

@@ -19,6 +19,13 @@
 .env.production.local
 .env
 
+# certificates / keys
+*.pem
+*.key
+
+# agent scratch files
+.omo/
+
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
