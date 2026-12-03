@@ -3,6 +3,9 @@
   flex-direction: column;
   align-items: center;
   max-width: 720px;
+  padding-inline: 1rem;
+  box-sizing: border-box;
+  width: 100%;
   margin: auto;
   height: 100%;
   position: relative;
@@ -38,6 +41,8 @@ form {
   display: flex;
   flex-direction: column;
   gap: 1em;
+  width: 100%;
+  max-width: 24rem;
 }
 
 .result-button {
@@ -113,6 +118,8 @@ button {
 .utility-button-container {
   display: flex;
   gap: 2rem;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .share-status {

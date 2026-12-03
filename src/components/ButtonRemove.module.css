@@ -1,7 +1,9 @@
 .remove-button {
+  flex-shrink: 0;
   width: 2em;
   height: 2em;
   font-weight: 700;
+  font-size: 1rem;
   background-color: var(--remove-button-color);
   border: 1px solid var(--remove-button-hover-color);
   border-radius: 50%;
