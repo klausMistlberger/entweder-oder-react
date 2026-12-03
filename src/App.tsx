@@ -4,7 +4,7 @@ import '@theme-toggles/react/styles/expand.css';
 import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
-import { EMPTY_OUTPUT, pickResult } from './lib/decision';
+import { EMPTY_OUTPUT, filledValues, pickResult } from './lib/decision';
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 
@@ -22,9 +22,6 @@ const SHARE_STATUS: Record<ShareOutcome, string> = {
   copied: 'Link copied',
   failed: 'Could not share this link',
 };
-
-const countFilled = (values: readonly string[]) =>
-  values.filter((value) => value.trim() !== '').length;
 
 const App = () => {
   const [options, setOptions] = useState<Option[]>(() => {
@@ -80,7 +77,7 @@ const App = () => {
   const clickGoHandler = () => {
     const values = options.map((option) => option.value);
     setOutput(pickResult(values));
-    if (countFilled(values) >= 2) {
+    if (filledValues(values).length >= 2) {
       window.history.replaceState(null, '', buildShareUrl(values));
     }
   };
@@ -95,7 +92,7 @@ const App = () => {
   const clickShareHandler = async () => {
     const values = options.map((option) => option.value);
     const url =
-      countFilled(values) >= 2
+      filledValues(values).length >= 2
         ? buildShareUrl(values)
         : window.location.origin + '/';
     setShareStatus(SHARE_STATUS[await shareLink(url)]);

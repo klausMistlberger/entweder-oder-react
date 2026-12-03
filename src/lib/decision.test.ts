@@ -3,6 +3,7 @@ import {
   EMPTY_OUTPUT,
   IDK_PROBABILITY,
   IDK_TEXT,
+  filledValues,
   pickResult,
 } from './decision';
 
@@ -20,6 +21,16 @@ const options = (n: number) => Array.from({ length: n }, (_, i) => `opt${i}`);
 const buckets = [2, 3, 10].flatMap((n) =>
   Array.from({ length: n }, (_, i) => ({ n, i })),
 );
+
+describe('filledValues', () => {
+  it('drops whitespace-only values, trims values, and keeps their order', () => {
+    expect(filledValues(['  A ', ' \t ', 'B\n', '', ' C'])).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+  });
+});
 
 describe('pickResult', () => {
   it('returns the empty output when no value is filled', () => {
