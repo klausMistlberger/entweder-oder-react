@@ -15,4 +15,10 @@ export default [
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/service-worker.ts'],
+    languageOptions: {
+      globals: globals.serviceworker,
+    },
+  },
 ];
