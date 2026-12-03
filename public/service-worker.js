@@ -1,5 +1,3 @@
-/* eslint-disable no-restricted-globals */
-
 // Update version when there are changes
 const CACHE_VERSION = 'v1.0';
 const CACHE_NAME = 'dfm-cache';
@@ -16,7 +14,7 @@ const FILES_TO_CACHE = [
   '/icons/512.png',
 ];
 
-self.addEventListener('install', async (event) => {
+self.addEventListener('install', async () => {
   console.log('Service worker installed');
   const cache = await caches.open(CACHE);
   try {
@@ -26,7 +24,7 @@ self.addEventListener('install', async (event) => {
   }
 });
 
-self.addEventListener('activate', async (event) => {
+self.addEventListener('activate', async () => {
   console.log('Service worker activated');
   const cacheNames = await caches.keys();
   const oldCaches = [];
@@ -61,6 +59,6 @@ self.addEventListener('fetch', (event) => {
           console.error('Error fetching data: ', error);
         }
       }
-    })()
+    })(),
   );
 });

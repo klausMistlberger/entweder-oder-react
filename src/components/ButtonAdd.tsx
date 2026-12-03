@@ -1,8 +1,10 @@
-import React from 'react';
-
 import classes from './ButtonAdd.module.css';
 
-const AddOptionButton = (props) => {
+interface ButtonAddProps {
+  onClick: () => void;
+}
+
+const AddOptionButton = (props: ButtonAddProps) => {
   return (
     <button
       type="button"

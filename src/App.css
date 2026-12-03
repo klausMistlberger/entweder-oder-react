@@ -50,7 +50,9 @@ form {
   border: 1px solid var(--result-button-hover-color);
   border-radius: 27px;
   background-color: var(--result-button-color);
-  transition: color var(--transition), background-color var(--transition);
+  transition:
+    color var(--transition),
+    background-color var(--transition);
 }
 
 .result-button:hover {

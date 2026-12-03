@@ -1,7 +1,10 @@
-import React from 'react';
 import classes from './ButtonRemove.module.css';
 
-const ButtonRemove = (props) => {
+interface ButtonRemoveProps {
+  onRemove: () => void;
+}
+
+const ButtonRemove = (props: ButtonRemoveProps) => {
   return (
     <button
       type="button"

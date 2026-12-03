@@ -5,40 +5,40 @@ import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
 import { EMPTY_OUTPUT, pickResult } from './lib/decision';
-import { shareLink } from './lib/share';
+import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 
-const createOption = (value = '') => ({
+type Option = { id: string; value: string; placeholder: string };
+
+const createOption = (value = ''): Option => ({
   id: crypto.randomUUID(),
   value,
   placeholder: '•••',
 });
 
-const SHARE_STATUS = {
+const SHARE_STATUS: Record<ShareOutcome, string> = {
   shared: '',
   cancelled: '',
   copied: 'Link copied',
   failed: 'Could not share this link',
 };
 
-const countFilled = (values) =>
+const countFilled = (values: readonly string[]) =>
   values.filter((value) => value.trim() !== '').length;
 
 const App = () => {
-  const [options, setOptions] = useState(() => {
+  const [options, setOptions] = useState<Option[]>(() => {
     const values = parseShareParams(window.location.search);
-    return values
-      ? values.map(createOption)
-      : [createOption(), createOption()];
+    return values ? values.map(createOption) : [createOption(), createOption()];
   });
   const [output, setOutput] = useState(EMPTY_OUTPUT);
   const [shareStatus, setShareStatus] = useState('');
   const [darkMode, setDarkMode] = useState(() =>
-    document.body.classList.contains('dark-mode')
+    document.body.classList.contains('dark-mode'),
   );
 
-  const inputRefs = useRef(new Map());
-  const focusId = useRef(null);
+  const inputRefs = useRef(new Map<string, HTMLInputElement>());
+  const focusId = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     localStorage.setItem('darkMode', JSON.stringify(darkMode));
@@ -51,15 +51,15 @@ const App = () => {
     focusId.current = null;
   }, [options]);
 
-  const setInputRef = (id, element) => {
+  const setInputRef = (id: string, element: HTMLInputElement | null) => {
     if (element) inputRefs.current.set(id, element);
     else inputRefs.current.delete(id);
   };
 
-  const optionChangeHandler = (event) => {
+  const optionChangeHandler = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = event.target;
     setOptions((prev) =>
-      prev.map((option) => (option.id === id ? { ...option, value } : option))
+      prev.map((option) => (option.id === id ? { ...option, value } : option)),
     );
   };
 
@@ -69,10 +69,11 @@ const App = () => {
     setOptions((prev) => [...prev, option]);
   };
 
-  const removeOption = (id) => {
+  const removeOption = (id: string) => {
     const index = options.findIndex((option) => option.id === id);
     const remaining = options.filter((option) => option.id !== id);
-    focusId.current = remaining[Math.min(index, remaining.length - 1)].id;
+    focusId.current =
+      remaining[Math.min(index, remaining.length - 1)]?.id ?? null;
     setOptions((prev) => prev.filter((option) => option.id !== id));
   };
 
@@ -104,7 +105,7 @@ const App = () => {
     <Input
       key={option.id}
       id={option.id}
-      inputRef={(element) => setInputRef(option.id, element)}
+      ref={(element) => setInputRef(option.id, element)}
       placeholder={option.placeholder}
       value={option.value}
       onChange={optionChangeHandler}
