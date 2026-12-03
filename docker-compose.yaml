@@ -4,8 +4,8 @@ services:
       context: .
       target: prod
     container_name: decideforme
-    ports:
-      - ${APP_PORT}:${APP_PORT}
+    expose:
+      - ${APP_PORT}
     restart: always
     networks:
       - app-network
@@ -13,7 +13,7 @@ services:
       - proxy
 
   proxy:
-    image: nginx:latest
+    image: nginx:stable
     container_name: proxy
     ports:
       - 80:80
@@ -38,10 +38,9 @@ services:
     volumes:
       - certbot_conf:/etc/letsencrypt:rw
       - certbot_www:/var/www/certbot:rw
-      - ./scripts/nginx-reload.sh:/etc/letsencrypt/renewal-hooks/post/nginx-reload.sh:ro
     networks:
       - cert-network
-    command: certonly --dns-route53 -d ${APP_DOMAIN} -d ${APP_DOMAIN_WWW} -m ${CERT_MAIL} --agree-tos --force-renewal
+    command: certonly --dns-route53 -d ${APP_DOMAIN} -d ${APP_DOMAIN_WWW} -m ${CERT_MAIL} --agree-tos --non-interactive --keep-until-expiring
 
 volumes:
   certbot_conf:
