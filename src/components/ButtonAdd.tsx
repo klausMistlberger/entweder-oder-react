@@ -9,6 +9,7 @@ const AddOptionButton = (props: ButtonAddProps) => {
     <button
       type="button"
       title="add option"
+      aria-label="Add option"
       className={`${classes['button-add']} shadow`}
       onClick={props.onClick}
     >

@@ -101,10 +101,11 @@ const App = () => {
     setShareStatus(SHARE_STATUS[await shareLink(url)]);
   };
 
-  const inputs = options.map((option) => (
+  const inputs = options.map((option, index) => (
     <Input
       key={option.id}
       id={option.id}
+      index={index}
       ref={(element) => setInputRef(option.id, element)}
       placeholder={option.placeholder}
       value={option.value}
@@ -139,7 +140,9 @@ const App = () => {
           GO
         </button>
       </form>
-      <div className="output">{output}</div>
+      <div className="output" aria-live="polite">
+        {output}
+      </div>
 
       <div className="utility-button-container">
         <button

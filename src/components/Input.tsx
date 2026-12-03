@@ -4,6 +4,7 @@ import classes from './Input.module.css';
 
 interface InputProps {
   id: string;
+  index: number;
   ref: React.Ref<HTMLInputElement>;
   placeholder: string;
   value: string;
@@ -14,6 +15,7 @@ interface InputProps {
 
 const Input = ({
   id,
+  index,
   ref,
   placeholder,
   value,
@@ -28,12 +30,15 @@ const Input = ({
         className={`${classes.input} shadow`}
         placeholder={placeholder}
         id={id}
+        aria-label={`Option ${index + 1}`}
         ref={ref}
         onChange={onChange}
         value={value}
       />
 
-      {options > 2 && <ButtonRemove onRemove={() => removeOption(id)} />}
+      {options > 2 && (
+        <ButtonRemove index={index} onRemove={() => removeOption(id)} />
+      )}
     </div>
   );
 };
