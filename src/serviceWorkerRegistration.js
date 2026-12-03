@@ -1,5 +1,7 @@
 export function register() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./service-worker.js');
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.register(
+      `${import.meta.env.BASE_URL}service-worker.js`
+    );
   }
 }

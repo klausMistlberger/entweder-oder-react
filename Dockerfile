@@ -18,7 +18,7 @@ WORKDIR /app
 
 EXPOSE 3000
 
-COPY --from=build /app/build ./
+COPY --from=build /app/dist ./
 RUN npm i -g serve
 
 CMD ["serve", "-s", "."]
