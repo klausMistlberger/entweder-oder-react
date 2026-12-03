@@ -7,7 +7,7 @@
   box-sizing: border-box;
   width: 100%;
   margin: auto;
-  height: 100%;
+  min-height: 100%;
   position: relative;
   gap: 1em;
 }
@@ -126,4 +126,12 @@ button {
   color: var(--text-color);
   min-height: 1.2em;
   font-size: 0.9rem;
+}
+
+.version {
+  margin-top: auto;
+  padding-block: 0.5rem 1rem;
+  color: var(--text-color);
+  opacity: 0.4;
+  font-size: 0.7rem;
 }

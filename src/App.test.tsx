@@ -275,6 +275,14 @@ describe('App', () => {
     );
   });
 
+  it('shows the app version in the footer', () => {
+    render(<App />);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(
+      `v${__APP_VERSION__}`,
+    );
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it('persists the theme and flips the body class when toggled', async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -39,6 +39,10 @@ body {
   height: 100dvh;
 }
 
+#root {
+  height: 100%;
+}
+
 .shadow {
   box-shadow: 2px 2px 4px var(--shadow-color);
 }

@@ -29,6 +29,7 @@ npm run lint          # ESLint
 npm run format        # prettier --write (format:check only checks)
 npm run verify        # typecheck, lint, format:check, test, build
 npm run build:docker  # image dfm-decideforme:modernize for linux/arm64 (needs Docker)
+npm run tag           # tag HEAD as v<package.json version>; only after a deploy
 ```
 
 There is no CI. Tests run locally with Vitest. Verify changes with `npm run verify`.
@@ -47,7 +48,7 @@ Test nginx config changes locally before deploying (Docker via colima): run `ngi
 
 ## Deploy
 
-1. Change and test config locally, commit.
+1. Change and test config locally, commit (with a version bump, see Versioning).
 2. App change: `npm run verify` and `npm run build:docker` locally, then `docker save dfm-decideforme:modernize | gzip > dfm.tar.gz` and `scp dfm.tar.gz` to the host home directory.
 3. Config change (compose, nginx, scripts): copy the changed files to `~/dfm` and keep a `.bak` of each replaced file until the change is verified.
 4. On the host in `~/dfm`, load and switch the app image. Compose recreates only `decideforme`, the proxy keeps running, and the reload is always needed because nginx resolves `decideforme` only at start or reload:
@@ -63,6 +64,7 @@ Test nginx config changes locally before deploying (Docker via colima): run `ngi
    For a config-only change, run `docker compose up -d --no-build`, then `./scripts/nginx-reload.sh` after an nginx config change.
 
 5. Verify from outside: `https://decideforme.net` returns 200, certificate dates, HTTP redirects to HTTPS, and the app loads offline on a phone after one visit.
+6. Tag the deployed commit locally: `npm run tag`.
 
 Rollback to the previous image:
 
@@ -71,6 +73,15 @@ docker tag dfm-decideforme:rollback dfm-decideforme:latest && docker compose up 
 ```
 
 Never run `docker compose up` without `--no-build` on the host.
+
+## Versioning
+
+The app follows semantic versioning. `package.json` `version` is the single source; Vite injects it as `__APP_VERSION__` and the footer shows it.
+
+- Every commit bumps the version in that same commit: `npm version <patch|minor|major> --no-git-tag-version` (updates `package.json` and `package-lock.json`), then commit everything together.
+- patch: bug fixes, docs, tests, tooling, server config and other changes with no visible behavior change. minor: new features or visible UI changes. major: breaking changes for users, such as an incompatible share-link format or losing offline/installable support.
+- Only deployments are tagged. Deploy from a clean working tree at the commit being deployed; after the deploy is verified (step 5), run `npm run tag` (annotated tag `v<version>` on `HEAD`). Untagged versions in between are normal. Push tags together with the commits only when pushing is asked for: `git push --follow-tags`.
+- The deployed footer version always matches its tag. Never move or reuse a tag.
 
 ## Working agreements
 

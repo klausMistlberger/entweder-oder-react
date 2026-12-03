@@ -240,6 +240,7 @@ const App = () => {
       <p className="share-status" role="status">
         {shareStatus}
       </p>
+      <footer className="version">v{__APP_VERSION__}</footer>
     </div>
   );
 };
