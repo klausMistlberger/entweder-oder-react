@@ -22,6 +22,8 @@ header {
   margin-right: 2em;
   transform: scale(2);
   color: var(--text-color);
+  border: 0;
+  background: transparent;
 }
 
 h1 {

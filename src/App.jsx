@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './App.css';
-import '@theme-toggles/react/css/Expand.css';
+import '@theme-toggles/react/styles/expand.css';
 import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
@@ -120,7 +120,9 @@ const App = () => {
           duration={750}
           className="theme-toggle"
           toggled={darkMode}
-          toggle={setDarkMode}
+          onClick={() => setDarkMode((d) => !d)}
+          aria-label="Toggle dark mode"
+          title="Toggle dark mode"
         />
       </header>
       <h1>Decide for Me</h1>
