@@ -1,0 +1,10 @@
+dist
+coverage
+.omo
+package-lock.json
+docker-compose.yaml
+nginx
+scripts
+.env.example
+README.md
+AGENTS.md

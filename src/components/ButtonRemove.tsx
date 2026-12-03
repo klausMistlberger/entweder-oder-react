@@ -1,13 +1,17 @@
-import React from 'react';
 import classes from './ButtonRemove.module.css';
 
-const ButtonRemove = (props) => {
+interface ButtonRemoveProps {
+  index: number;
+  onRemove: () => void;
+}
+
+const ButtonRemove = (props: ButtonRemoveProps) => {
   return (
     <button
       type="button"
       title="remove option"
+      aria-label={`Remove option ${props.index + 1}`}
       onClick={props.onRemove}
-      data-id={props.id}
       className={`${classes['remove-button']} shadow`}
     >
       -

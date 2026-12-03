@@ -2,6 +2,9 @@
   "name": "Decide for Me",
   "short_name": "DFM",
   "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "lang": "en",
   "display": "standalone",
   "description": "The only decision-making tool you'll ever need",
   "background_color": "#000d15",
@@ -15,7 +18,8 @@
     {
       "src": "512.png",
       "type": "image/png",
-      "sizes": "512x512"
+      "sizes": "512x512",
+      "purpose": "any"
     },
     {
       "src": "256.png",
@@ -25,7 +29,8 @@
     {
       "src": "192.png",
       "type": "image/png",
-      "sizes": "192x192"
+      "sizes": "192x192",
+      "purpose": "any"
     },
     {
       "src": "128.png",

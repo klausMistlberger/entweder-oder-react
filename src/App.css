@@ -22,6 +22,8 @@ header {
   margin-right: 2em;
   transform: scale(2);
   color: var(--text-color);
+  border: 0;
+  background: transparent;
 }
 
 h1 {
@@ -48,7 +50,9 @@ form {
   border: 1px solid var(--result-button-hover-color);
   border-radius: 27px;
   background-color: var(--result-button-color);
-  transition: color var(--transition), background-color var(--transition);
+  transition:
+    color var(--transition),
+    background-color var(--transition);
 }
 
 .result-button:hover {
@@ -122,4 +126,10 @@ button {
 .utility-button-container {
   display: flex;
   gap: 2rem;
+}
+
+.share-status {
+  color: var(--text-color);
+  min-height: 1.2em;
+  font-size: 0.9rem;
 }

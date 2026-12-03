@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/192.png" />
+    <meta name="theme-color" content="#000d15" />
+    <meta
+      name="description"
+      content="The only decision-making tool you'll ever need"
+    />
+    <title>Decide for Me</title>
+  </head>
+  <body>
+    <script>
+      if (localStorage.getItem('darkMode') !== 'false')
+        document.body.classList.add('dark-mode');
+    </script>
+    <noscript>You need to enable JavaScript to run Decide for Me.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,26 +1,39 @@
 # AGENTS.md
 
-"Decide for me" (decideforme.net): a small React PWA (Create React App) that picks one of several options. Live at https://decideforme.net on a single AWS EC2 instance.
+"Decide for me" (decideforme.net): a small React PWA (Vite, React 19, TypeScript strict) that picks one of several options. Live at https://decideforme.net on a single AWS EC2 instance.
 
 ## Layout
 
-- `src/` - React app (`App.jsx`, `components/`), service worker registration
-- `public/` - static assets, `manifest.json`, `service-worker.js`
-- `Dockerfile` - multi-stage: build on `node:lts`, serve `build/` with `serve` on `node:lts-alpine` (port 3000)
+- `src/` - React app: `App.tsx`, `components/`, `lib/` (decision and share logic with their tests), `service-worker.ts`, `test/` (Vitest setup)
+- `index.html` - Vite entry at the repo root
+- `public/` - icons, `manifest.json`, `serve.json` (cache headers for the app container)
+- `vite.config.ts` - Vite, Vitest and PWA (Workbox injectManifest) config
+- `docker/serve/` - locked `serve` runtime (14.2.8) installed into the image
+- `Dockerfile` - multi-stage: build with `npm run build` on `node:26.14.0-slim`, serve `dist/` with `serve` on `node:26.14.0-alpine` as the non-root `node` user (port 3000); base images pinned by digest
 - `docker-compose.yaml` - `decideforme` (app), `proxy` (nginx), `certbot` (Let's Encrypt via Route 53 DNS)
 - `nginx/config.conf` - TLS termination, HTTP to HTTPS redirect, security headers, proxy to `decideforme:3000`
 - `scripts/renew-cert.sh` - renew certificate if due, then reload nginx (`scripts/nginx-reload.sh`)
 
 ## Commands
 
+Node 26.14.0 (`.nvmrc`) for development and the image. `engines` allows `^22.22.2 || ^24.15.0 || >=26.0.0`, the intersection of the devDependencies' own ranges.
+
 ```sh
 npm ci
-npm start          # dev server on :3000
-npm run build      # production build into build/
-npm run format     # prettier on src/
+npm run dev           # dev server on :3000 (`npm start` is an alias)
+npm run build         # production build into dist/
+npm run preview       # serve dist/ on :3000
+npm test              # Vitest, once
+npm run typecheck     # tsc for app, node config and service worker
+npm run lint          # ESLint
+npm run format        # prettier --write (format:check only checks)
+npm run verify        # typecheck, lint, format:check, test, build
+npm run build:docker  # image dfm-decideforme:modernize for linux/arm64 (needs Docker)
 ```
 
-There is no CI and there are no tests. Verify changes with `npm run build`.
+There is no CI. Tests run locally with Vitest. Verify changes with `npm run verify`.
+
+Supported browsers are Vite 8's default target (Chrome/Edge 111+, Firefox 114+, Safari/iOS 16.4+). The app must stay an offline-capable, installable PWA. The worker is `src/service-worker.ts` (Workbox): navigations are network-only with an offline fallback to the precached `index.html`, there is no runtime HTML cache, and old caches are deleted on activate. Offline needs one online visit. After any change to the worker or the manifest, re-check in a real browser: offline after one visit (also on a shared link never visited before), installability, the update between two builds, and the migration from the old CRA worker.
 
 Test nginx config changes locally before deploying (Docker via colima): run `nginx:stable` with `nginx/config.conf` mounted and a throwaway self-signed cert under `/etc/letsencrypt/live/decideforme.net/`, then `nginx -t` and probe with curl. Keep test files under `.omo/` (gitignored).
 
@@ -35,9 +48,29 @@ Test nginx config changes locally before deploying (Docker via colima): run `ngi
 ## Deploy
 
 1. Change and test config locally, commit.
-2. Copy changed files to `~/dfm` and keep a `.bak` of each replaced file until the change is verified.
-3. `docker compose up -d --no-build` (or rebuild the image if app code changed and disk space allows).
-4. Verify from outside: `https://decideforme.net` returns 200, certificate dates, HTTP redirects to HTTPS.
+2. App change: `npm run verify` and `npm run build:docker` locally, then `docker save dfm-decideforme:modernize | gzip > dfm.tar.gz` and `scp dfm.tar.gz` to the host home directory.
+3. Config change (compose, nginx, scripts): copy the changed files to `~/dfm` and keep a `.bak` of each replaced file until the change is verified.
+4. On the host in `~/dfm`, load and switch the app image. Compose recreates only `decideforme`, the proxy keeps running, and the reload is always needed because nginx resolves `decideforme` only at start or reload:
+
+   ```sh
+   docker tag dfm-decideforme:latest dfm-decideforme:rollback
+   gunzip -c ~/dfm.tar.gz | docker load
+   docker tag dfm-decideforme:modernize dfm-decideforme:latest
+   docker compose up -d --no-build --no-deps decideforme
+   ./scripts/nginx-reload.sh
+   ```
+
+   For a config-only change, run `docker compose up -d --no-build`, then `./scripts/nginx-reload.sh` after an nginx config change.
+
+5. Verify from outside: `https://decideforme.net` returns 200, certificate dates, HTTP redirects to HTTPS, and the app loads offline on a phone after one visit.
+
+Rollback to the previous image:
+
+```sh
+docker tag dfm-decideforme:rollback dfm-decideforme:latest && docker compose up -d --no-build --no-deps decideforme && ./scripts/nginx-reload.sh
+```
+
+Never run `docker compose up` without `--no-build` on the host.
 
 ## Working agreements
 
