@@ -1,11 +1,10 @@
 import { clientsClaim } from 'workbox-core';
 import {
   cleanupOutdatedCaches,
-  matchPrecache,
+  createHandlerBoundToURL,
   precacheAndRoute,
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
-import { NetworkOnly } from 'workbox-strategies';
 
 declare let self: ServiceWorkerGlobalScope & {
   readonly __WB_MANIFEST: Array<
@@ -16,20 +15,13 @@ declare let self: ServiceWorkerGlobalScope & {
 void self.skipWaiting();
 clientsClaim();
 
-registerRoute(
-  new NavigationRoute(
-    new NetworkOnly({
-      plugins: [
-        {
-          handlerDidError: async () =>
-            (await matchPrecache('/index.html')) ?? Response.error(),
-        },
-      ],
-    }),
-  ),
-);
-
 precacheAndRoute(self.__WB_MANIFEST);
+
+// Serve every navigation from the precached app shell without touching the
+// network: an iOS home-screen app shows an "airplane mode" alert and a blank
+// page when a launch navigation fails, even if a cached fallback follows.
+// New builds still arrive through the service worker update.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html')));
 cleanupOutdatedCaches();
 
 self.addEventListener('activate', (event) => {
