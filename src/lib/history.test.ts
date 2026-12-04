@@ -77,12 +77,14 @@ describe('historyKey', () => {
 describe('displayLabel', () => {
   it.each([
     ['pizza', 'Pizza'],
+    ['PIZZA', 'Pizza'],
+    ['pIZZA hUT', 'Pizza hut'],
     ['éclair', 'Éclair'],
     ['ßeta', 'SSeta'],
     ['🍕 time', '🍕 time'],
-    ['7-Eleven', '7-Eleven'],
+    ['7-Eleven', '7-eleven'],
     ['', ''],
-    ['iPhone', 'IPhone'],
+    ['iPhone', 'Iphone'],
   ])('displays %s as %s', (value, expected) => {
     expect(displayLabel(value)).toBe(expected);
   });

@@ -15,7 +15,7 @@ export const QUICK_ADD_LIMIT = 6;
 
 export const displayLabel = (label: string): string => {
   const [first = '', ...rest] = label;
-  return first.toUpperCase() + rest.join('');
+  return first.toUpperCase() + rest.join('').toLowerCase();
 };
 
 const tidy = (value: string) =>
