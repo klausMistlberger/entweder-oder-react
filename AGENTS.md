@@ -13,6 +13,7 @@
 - `docker-compose.yaml` - `decideforme` (app), `proxy` (nginx), `certbot` (Let's Encrypt via Route 53 DNS)
 - `nginx/config.conf` - TLS termination, HTTP to HTTPS redirect, security headers, proxy to `decideforme:3000`
 - `scripts/renew-cert.sh` - renew certificate if due, then reload nginx (`scripts/nginx-reload.sh`)
+- `.agents/skills/deploy/` - deploy skill: the Deploy steps below with gates, owner check-ins and lessons from past deploys
 
 ## Commands
 
