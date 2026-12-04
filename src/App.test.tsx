@@ -1,10 +1,24 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import App from './App';
+import { applyUpdate } from './lib/appUpdate';
 import { IDK_TEXT } from './lib/decision';
 import { historyKey, type HistoryEntry } from './lib/history';
+import { parseShareParams } from './lib/shareUrl';
+
+const reloadMock = vi.hoisted(() => vi.fn());
+
+vi.mock('./lib/appUpdate', async (orig) => {
+  const m = await orig<typeof import('./lib/appUpdate')>();
+  return {
+    ...m,
+    applyUpdate: vi.fn((values: readonly string[]) =>
+      m.applyUpdate(values, reloadMock),
+    ),
+  };
+});
 
 const option = (n: number) => screen.getByLabelText(`Option ${n}`);
 const button = (name: string) => screen.getByRole('button', { name });
@@ -37,6 +51,254 @@ const fillTwo = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.type(option(1), 'A');
   await user.type(option(2), 'B');
 };
+
+describe('update banner', () => {
+  class FakeContainer extends EventTarget {
+    controller: object | null = {};
+    getRegistration = vi.fn<
+      () => Promise<{ update: () => Promise<void> } | undefined>
+    >(() => Promise.resolve(undefined));
+  }
+
+  const deferred = <T,>() => {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  let container: FakeContainer;
+  let script: HTMLScriptElement;
+  const fetchMock = vi.fn<typeof fetch>();
+  const notice = () => screen.queryByRole('status', { name: 'Update notice' });
+  const renderApp = () =>
+    render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+  const check = async (
+    html = '<script src="/assets/index-new.js"></script>',
+  ) => {
+    const response = deferred<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    await act(async () => {
+      container.dispatchEvent(new Event('controllerchange'));
+      response.resolve(new Response(html));
+      await response.promise;
+    });
+  };
+
+  beforeEach(() => {
+    container = new FakeContainer();
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: container,
+    });
+    script = document.createElement('script');
+    script.src = '/assets/index-old.js';
+    document.head.append(script);
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    reloadMock.mockClear();
+    vi.mocked(applyUpdate).mockClear();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    script.remove();
+    vi.unstubAllGlobals();
+  });
+
+  it('(a) shows the update notice when a different build takes control', async () => {
+    renderApp();
+    await check();
+    const banner = await screen.findByRole('status', { name: 'Update notice' });
+    expect(banner).toHaveTextContent('New version available');
+    expect(
+      within(banner).getByRole('button', { name: 'Update' }),
+    ).toBeVisible();
+    expect(
+      within(banner).getByRole('button', { name: 'Dismiss update notice' }),
+    ).toBeVisible();
+  });
+
+  it('(b) does not check at mount while an existing worker controls the page', async () => {
+    const response = deferred<Response>();
+    fetchMock.mockReturnValue(response.promise);
+    renderApp();
+    await act(async () => {
+      response.resolve(
+        new Response('<script src="/assets/index-new.js"></script>'),
+      );
+      await response.promise;
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(notice()).toBeNull();
+  });
+
+  it('(c) observes a first claim and later updates when uncontrolled at mount', async () => {
+    container.controller = null;
+    renderApp();
+    container.controller = {};
+    await check('<script src="/assets/index-old.js"></script>');
+    expect(notice()).toBeNull();
+    await check();
+    expect(
+      await screen.findByRole('status', { name: 'Update notice' }),
+    ).toBeVisible();
+  });
+
+  it('(d) checks once per event under StrictMode and hides an identical build', async () => {
+    renderApp();
+    const before = fetchMock.mock.calls.length;
+    await check('<script src="/assets/index-old.js"></script>');
+    expect(fetchMock.mock.calls.length - before).toBe(1);
+    expect(notice()).toBeNull();
+  });
+
+  it.each(['rejected fetch', '404 response', 'missing asset script'])(
+    '(e) stays silent after %s',
+    async (failure) => {
+      const response = deferred<Response>();
+      fetchMock.mockReturnValue(response.promise);
+      renderApp();
+      await act(async () => {
+        container.dispatchEvent(new Event('controllerchange'));
+        if (failure === 'rejected fetch') response.reject(new Error('offline'));
+        else
+          response.resolve(
+            failure === '404 response'
+              ? new Response('', { status: 404 })
+              : new Response('<script src="/src/main.tsx"></script>'),
+          );
+        await response.promise.catch(() => {});
+      });
+      expect(notice()).toBeNull();
+    },
+  );
+
+  it('(g) dismisses for the page session and focuses Decide without losing options', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await fillTwo(user);
+    await check();
+    await user.click(button('Dismiss update notice'));
+    expect(notice()).toBeNull();
+    expect(values()).toEqual(['A', 'B']);
+    expect(button('Decide')).toHaveFocus();
+    await check();
+    expect(notice()).toBeNull();
+  });
+
+  it('(g) reaches Update with Tab and applies it with Enter', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await check();
+    button('Toggle dark mode').focus();
+    await user.tab();
+    expect(button('Update')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(applyUpdate).toHaveBeenCalledWith(['', '']);
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('(h) keeps special characters and empty rows in the share query before reload', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.type(option(1), 'Fish & Chips');
+    await user.click(button('Add option'));
+    await user.type(option(3), '50% off #1');
+    await check();
+    await user.click(button('Update'));
+    expect(parseShareParams(window.location.search)).toEqual([
+      'Fish & Chips',
+      '',
+      '50% off #1',
+    ]);
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['result', 'history'])(
+    '(i) shows the banner on the %s screen',
+    async (view) => {
+      const user = userEvent.setup();
+      renderApp();
+      if (view === 'result') {
+        await fillTwo(user);
+        await user.click(button('Decide'));
+        expect(heading()).toBeVisible();
+      } else {
+        await user.click(button('History'));
+        expect(screen.getByRole('heading', { name: 'History' })).toBeVisible();
+      }
+      await check();
+      expect(
+        await screen.findByRole('status', { name: 'Update notice' }),
+      ).toBeVisible();
+    },
+  );
+
+  it('(j) requests one worker update per visible event and none while hidden', async () => {
+    const registration = deferred<{ update: () => Promise<void> }>();
+    const completion = deferred<void>();
+    const update = vi.fn(() => completion.promise);
+    container.getRegistration.mockReturnValue(registration.promise);
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    renderApp();
+    act(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(container.getRegistration).not.toHaveBeenCalled();
+    visibility.mockReturnValue('visible');
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      registration.resolve({ update });
+      await registration.promise;
+      completion.resolve();
+      await completion.promise;
+    });
+    expect(container.getRegistration).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await registration.promise;
+    });
+    expect(container.getRegistration).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(notice()).toBeNull();
+  });
+
+  it.each(['getRegistration', 'update'])(
+    '(j) stays silent when %s rejects',
+    async (failure) => {
+      const registration = deferred<{ update: () => Promise<void> }>();
+      const completion = deferred<void>();
+      const update = vi.fn(() => completion.promise);
+      container.getRegistration.mockReturnValue(registration.promise);
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      renderApp();
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        if (failure === 'getRegistration') {
+          registration.reject(new Error('offline'));
+          await registration.promise.catch(() => {});
+        } else {
+          registration.resolve({ update });
+          await registration.promise;
+          completion.reject(new Error('offline'));
+          await completion.promise.catch(() => {});
+        }
+      });
+      expect(container.getRegistration).toHaveBeenCalledTimes(1);
+      expect(update).toHaveBeenCalledTimes(failure === 'update' ? 1 : 0);
+      expect(notice()).toBeNull();
+    },
+  );
+});
 
 describe('App', () => {
   afterEach(() => {

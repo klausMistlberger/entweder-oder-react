@@ -7,6 +7,8 @@ import Input from './components/Input';
 import OptionHistory from './components/OptionHistory';
 import QuickAdd from './components/QuickAdd';
 import Result from './components/Result';
+import UpdateBanner from './components/UpdateBanner';
+import { applyUpdate, useAppUpdate } from './lib/appUpdate';
 import {
   EMPTY_OUTPUT,
   IDK_TEXT,
@@ -53,8 +55,11 @@ const App = () => {
     document.body.classList.contains('dark-mode'),
   );
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
+  const updateReady = useAppUpdate();
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
+  const actionsRef = useRef<HTMLDivElement>(null);
   const focusId = useRef<string | null>(null);
   const goButtonRef = useRef<HTMLButtonElement>(null);
   const quickAddRef = useRef<HTMLUListElement>(null);
@@ -314,6 +319,15 @@ const App = () => {
           />
         </div>
       </header>
+      {updateReady && !updateDismissed && (
+        <UpdateBanner
+          onUpdate={() => applyUpdate(options.map((option) => option.value))}
+          onDismiss={() => {
+            setUpdateDismissed(true);
+            actionsRef.current?.querySelector('button')?.focus();
+          }}
+        />
+      )}
 
       {view === 'options' ? (
         <>
@@ -348,7 +362,7 @@ const App = () => {
         />
       )}
 
-      <div className="actions">
+      <div className="actions" ref={actionsRef}>
         {view === 'history' ? (
           <div className="secondary">
             <button
