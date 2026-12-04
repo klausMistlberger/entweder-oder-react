@@ -16,7 +16,7 @@ AGENTS.md "Deploy" is the source of truth for the commands. This skill adds the 
 
 ## 1. Local preflight (no server access)
 
-1. `git status --short` is empty and HEAD is the commit to deploy. Its version was bumped in that commit (`node -p "require('./package.json').version"`) and is not tagged yet (`git tag`).
+1. `git status --short` is empty and HEAD is the commit to deploy. For an app change, its version was bumped since the last deploy (`node -p "require('./package.json').version"`) and is not tagged yet (`git tag`).
 2. `npm run verify` exits 0.
 3. `colima status` (start colima if it is down), then `npm run build:docker`.
 4. Smoke-test the image:
@@ -88,4 +88,4 @@ Then repeat the checks from step 4 with the old version. Do not tag a rolled-bac
 
 ## Config-only change (compose, nginx, scripts)
 
-Version-bump commit, as always. For nginx, test locally first (AGENTS.md: `nginx:stable` with a self-signed cert under `.omo/`, `nginx -t`, curl). Copy the changed files to `~/dfm` with a `.bak` of each, or `git pull` there. Then run `docker compose up -d --no-build` and `./scripts/nginx-reload.sh`, and verify as in step 4. Remove the `.bak` files once the change is verified.
+No version bump and no tag: the app is unchanged. For nginx, test locally first (AGENTS.md: `nginx:stable` with a self-signed cert under `.omo/`, `nginx -t`, curl). Copy the changed files to `~/dfm` with a `.bak` of each, or `git pull` there. Then run `docker compose up -d --no-build` and `./scripts/nginx-reload.sh`, and verify as in step 4. Remove the `.bak` files once the change is verified.

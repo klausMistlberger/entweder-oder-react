@@ -49,7 +49,7 @@ Test nginx config changes locally before deploying (Docker via colima): run `ngi
 
 ## Deploy
 
-1. Change and test config locally, commit (with a version bump, see Versioning).
+1. Change and test config locally, commit (app changes with a version bump, see Versioning).
 2. App change: `npm run verify` and `npm run build:docker` locally, then `docker save dfm-decideforme:modernize | gzip > dfm.tar.gz` and `scp dfm.tar.gz` to the host home directory.
 3. Config change (compose, nginx, scripts): copy the changed files to `~/dfm` and keep a `.bak` of each replaced file until the change is verified.
 4. On the host in `~/dfm`, load and switch the app image. Compose recreates only `decideforme`, the proxy keeps running, and the reload is always needed because nginx resolves `decideforme` only at start or reload:
@@ -79,9 +79,9 @@ Never run `docker compose up` without `--no-build` on the host.
 
 The app follows semantic versioning. `package.json` `version` is the single source; Vite injects it as `__APP_VERSION__` and the footer shows it.
 
-- Every commit bumps the version in that same commit: `npm version <patch|minor|major> --no-git-tag-version` (updates `package.json` and `package-lock.json`), then commit everything together.
-- patch: bug fixes, docs, tests, tooling, server config and other changes with no visible behavior change. minor: new features or visible UI changes. major: breaking changes for users, such as an incompatible share-link format or losing offline/installable support.
-- Only deployments are tagged. Deploy from a clean working tree at the commit being deployed; after the deploy is verified (step 5), run `npm run tag` (annotated tag `v<version>` on `HEAD`). Untagged versions in between are normal. Push tags together with the commits only when pushing is asked for: `git push --follow-tags`.
+- Every commit that changes the app (what ships in the image: `src/`, `public/`, `index.html`, build config, dependencies) bumps the version in that same commit: `npm version <patch|minor|major> --no-git-tag-version` (updates `package.json` and `package-lock.json`), then commit everything together. Commits that leave the app untouched (docs, AGENTS.md, skills, server config, scripts) keep the version.
+- patch: app bug fixes and other app changes with no visible behavior change. minor: new features or visible UI changes. major: breaking changes for users, such as an incompatible share-link format or losing offline/installable support.
+- Only deployments are tagged. Deploy from a clean working tree at the commit being deployed; after an app deploy is verified (step 5), run `npm run tag` (annotated tag `v<version>` on `HEAD`). Untagged versions in between are normal. Push tags together with the commits only when pushing is asked for: `git push --follow-tags`.
 - The deployed footer version always matches its tag. Never move or reuse a tag.
 
 ## Working agreements
