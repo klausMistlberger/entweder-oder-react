@@ -4,13 +4,30 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import App from './App';
 import { IDK_TEXT } from './lib/decision';
-import type { HistoryEntry } from './lib/history';
+import { historyKey, type HistoryEntry } from './lib/history';
 
 const option = (n: number) => screen.getByLabelText(`Option ${n}`);
 const button = (name: string) => screen.getByRole('button', { name });
 const heading = () => screen.getByRole('heading', { level: 2 });
 const storedHistory = (): { version: number; entries: HistoryEntry[] } =>
   JSON.parse(localStorage.getItem('optionHistory') ?? 'null');
+const seed = (...entries: [label: string, count: number][]) =>
+  localStorage.setItem(
+    'optionHistory',
+    JSON.stringify({
+      version: 1,
+      entries: entries.map(([label, count]) => ({
+        key: historyKey(label),
+        label,
+        count,
+        lastUsed: 0,
+      })),
+    }),
+  );
+const chips = () =>
+  within(screen.getByRole('region', { name: 'Used before' })).getAllByRole(
+    'button',
+  );
 const values = () =>
   screen
     .getAllByRole('textbox')
@@ -459,5 +476,117 @@ describe('App', () => {
       write.mock.calls.filter(([key]) => key === 'optionHistory'),
     ).toHaveLength(1);
     expect(storedHistory().entries.map((entry) => entry.count)).toEqual([1, 1]);
+  });
+
+  it('shows no quick-add chips without history', () => {
+    render(<App />);
+    expect(screen.queryByText('Used before')).toBeNull();
+  });
+
+  it('shows the six most-used options as uppercased chips', () => {
+    seed(
+      ['salad', 1],
+      ['sushi', 6],
+      ['7-eleven', 2],
+      ['pizza', 8],
+      ['thai', 4],
+      ['burger', 7],
+      ['ramen', 3],
+    );
+    render(<App />);
+    expect(chips().map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      'Add Pizza',
+      'Add Burger',
+      'Add Sushi',
+      'Add Thai',
+      'Add Ramen',
+      'Add 7-eleven',
+    ]);
+    expect(chips().map((chip) => chip.textContent)).toEqual([
+      'Pizza',
+      'Burger',
+      'Sushi',
+      'Thai',
+      'Ramen',
+      '7-eleven',
+    ]);
+  });
+
+  it('fills the first empty row, then appends, and hides used chips', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), 'x');
+    const snapshot = localStorage.getItem('optionHistory');
+    await user.click(button('Add Pizza'));
+    expect(values()).toEqual(['x', 'Pizza']);
+    expect(screen.queryByRole('button', { name: 'Add Pizza' })).toBeNull();
+    expect(button('Add Burger')).toHaveFocus();
+    await user.click(button('Add Burger'));
+    expect(values()).toEqual(['x', 'Pizza', 'Burger']);
+    await user.click(button('Add Sushi'));
+    expect(button('Decide')).toHaveFocus();
+    expect(localStorage.getItem('optionHistory')).toBe(snapshot);
+  });
+
+  it.each([
+    ['ßeta', 'SSeta'],
+    ['\u0390x', '\u0399\u0308\u0301x'],
+  ])(
+    'hides the chip of an option whose capital form differs (%#)',
+    async (label, display) => {
+      seed([label, 1]);
+      const user = userEvent.setup();
+      render(<App />);
+      await user.click(button(`Add ${display}`));
+      expect(values()).toEqual([display, '']);
+      expect(screen.queryByRole('region', { name: 'Used before' })).toBeNull();
+      vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+      await user.click(button('Decide'));
+      expect(storedHistory().entries).toMatchObject([
+        { key: historyKey(label), count: 2 },
+      ]);
+    },
+  );
+
+  it('hides a chip whose option is already typed, ignoring case', async () => {
+    seed(['burger', 1], ['pizza', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), ' PIZZA ');
+    expect(chips().map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      'Add Burger',
+    ]);
+  });
+
+  it('invalidates the result on Forward after a chip insert', async () => {
+    seed(['c', 1]);
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('Add C'));
+    window.history.replaceState({ view: 'result' }, '');
+    act(() => {
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      );
+    });
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(values()).toEqual(['A', 'B', 'C']);
+    expect(window.history.state).toBeNull();
+  });
+
+  it('keeps the history on Clear', async () => {
+    seed(['pizza', 1]);
+    const snapshot = localStorage.getItem('optionHistory');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('Clear'));
+    expect(button('Add Pizza')).toBeInTheDocument();
+    expect(localStorage.getItem('optionHistory')).toBe(snapshot);
   });
 });

@@ -4,6 +4,7 @@ import '@theme-toggles/react/styles/expand.css';
 import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
+import QuickAdd from './components/QuickAdd';
 import Result from './components/Result';
 import {
   EMPTY_OUTPUT,
@@ -15,6 +16,7 @@ import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 import {
   loadHistory,
+  quickAddItems,
   recordUsage,
   saveHistory,
   type HistoryEntry,
@@ -52,6 +54,8 @@ const App = () => {
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
   const focusId = useRef<string | null>(null);
   const goButtonRef = useRef<HTMLButtonElement>(null);
+  const quickAddRef = useRef<HTMLUListElement>(null);
+  const focusChip = useRef<number | null>(null);
   const rollRef = useRef(roll);
   const prevViewRef = useRef<View>(view);
 
@@ -102,6 +106,15 @@ const App = () => {
     focusId.current = null;
   }, [options]);
 
+  useEffect(() => {
+    if (focusChip.current === null) return;
+    const chips = quickAddRef.current?.querySelectorAll('button');
+    if (chips?.length)
+      chips[Math.min(focusChip.current, chips.length - 1)]?.focus();
+    else goButtonRef.current?.focus();
+    focusChip.current = null;
+  }, [options]);
+
   const setInputRef = (id: string, element: HTMLInputElement | null) => {
     if (element) inputRefs.current.set(id, element);
     else inputRefs.current.delete(id);
@@ -120,6 +133,23 @@ const App = () => {
     focusId.current = option.id;
     setRoll(0);
     setOptions((prev) => [...prev, option]);
+  };
+
+  const addLabel = (label: string) => {
+    const empty = options.find((option) => option.value.trim() === '');
+    setRoll(0);
+    setOptions((prev) =>
+      empty
+        ? prev.map((option) =>
+            option.id === empty.id ? { ...option, value: label } : option,
+          )
+        : [...prev, createOption(label)],
+    );
+  };
+
+  const quickAddHandler = (label: string, index: number) => {
+    focusChip.current = index;
+    addLabel(label);
   };
 
   const removeOption = (id: string) => {
@@ -218,6 +248,14 @@ const App = () => {
             {inputs}
             <AddOptionButton onClick={addOption} />
           </form>
+          <QuickAdd
+            ref={quickAddRef}
+            items={quickAddItems(
+              history,
+              options.map((option) => option.value),
+            )}
+            onAdd={quickAddHandler}
+          />
         </>
       ) : (
         <Result
