@@ -165,13 +165,14 @@ const App = () => {
 
   const addLabel = (label: string) => {
     const empty = options.find((option) => option.value.trim() === '');
+    const added = empty ? null : createOption(label);
     setRoll(0);
     setOptions((prev) =>
-      empty
-        ? prev.map((option) =>
-            option.id === empty.id ? { ...option, value: label } : option,
-          )
-        : [...prev, createOption(label)],
+      added
+        ? [...prev, added]
+        : prev.map((option) =>
+            option.id === empty?.id ? { ...option, value: label } : option,
+          ),
     );
   };
 
