@@ -5,7 +5,12 @@ import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
 import Result from './components/Result';
-import { EMPTY_OUTPUT, filledValues, pickResult } from './lib/decision';
+import {
+  EMPTY_OUTPUT,
+  IDK_TEXT,
+  filledValues,
+  pickResult,
+} from './lib/decision';
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 
@@ -198,7 +203,12 @@ const App = () => {
           </form>
         </>
       ) : (
-        <Result key={roll} text={output} />
+        <Result
+          key={roll}
+          text={output}
+          options={filledValues(options.map((o) => o.value))}
+          idk={output === IDK_TEXT}
+        />
       )}
 
       <div className="actions">

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
@@ -59,6 +59,35 @@ describe('App', () => {
     expect(window.location.search).toBe('?0=A&1=B');
     expect(window.history.state).toEqual({ view: 'result' });
     expect(window.history.length).toBe(length + 1);
+  });
+
+  it('marks the winner among the options on the result screen', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    const items = within(
+      screen.getByRole('list', { name: 'Options' }),
+    ).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['A', 'B']);
+    expect(items[0]).toHaveAttribute('aria-current', 'true');
+    expect(items[1]).not.toHaveAttribute('aria-current');
+    expect(items[1]?.querySelector('s')).toHaveTextContent('B');
+  });
+
+  it('marks no option on the IDK result', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.01);
+    await user.click(button('Decide'));
+    expect(heading()).toHaveTextContent(IDK_TEXT);
+    const list = screen.getByRole('list', { name: 'Options' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual(['A', 'B']);
+    items.forEach((item) => expect(item).not.toHaveAttribute('aria-current'));
+    expect(list.querySelector('s')).toBeNull();
   });
 
   it('returns to the unchanged options on Back', async () => {
