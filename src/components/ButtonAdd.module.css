@@ -2,9 +2,9 @@
   height: 52px;
   width: 100%;
   border-radius: 14px;
-  border: 1.5px dashed var(--line);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
   background: transparent;
-  color: var(--muted);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,6 +13,6 @@
 }
 
 .button-add:hover {
-  color: var(--text);
-  border-color: var(--muted);
+  color: var(--accent-hover);
+  border-color: var(--accent);
 }

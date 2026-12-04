@@ -12,6 +12,14 @@
   --accent-ink: #ffffff;
   --accent-soft: #7c3aed17;
   --focus-ring: #7c3aed;
+  --neon: #db2777;
+  --neon-soft: #db27771f;
+  --gradient: linear-gradient(100deg, #7c3aed, #c026d3 55%, #db2777);
+  --button-gradient: var(--gradient);
+  --glow: 0 6px 22px #c026d340;
+  --backdrop:
+    radial-gradient(120% 60% at 85% -5%, #ec489922, transparent 60%),
+    radial-gradient(100% 50% at 0% 105%, #7c3aed1c, transparent 60%);
 }
 
 * {
@@ -23,7 +31,7 @@ body {
   font-family: var(--font-family);
   margin: 0;
   padding: 0;
-  background-color: var(--bg);
+  background: var(--backdrop), var(--bg);
   color: var(--text);
   min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
@@ -46,4 +54,12 @@ body {
   --accent-ink: #1a0b3a;
   --accent-soft: #a78bfa22;
   --focus-ring: #a78bfa;
+  --neon: #ff4fd8;
+  --neon-soft: #ff4fd81f;
+  --gradient: linear-gradient(100deg, #a78bfa, #d946ef 55%, #ff4fd8);
+  --button-gradient: linear-gradient(100deg, #8b5cf6, #c026d3 55%, #e935c1);
+  --glow: 0 0 18px #c084fc66, 0 0 42px #ff4fd833;
+  --backdrop:
+    radial-gradient(120% 60% at 85% -5%, #ff4fd826, transparent 60%),
+    radial-gradient(100% 50% at 0% 105%, #a78bfa2e, transparent 60%);
 }
