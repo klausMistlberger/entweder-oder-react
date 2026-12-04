@@ -1,12 +1,16 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
 import App from './App';
 import { IDK_TEXT } from './lib/decision';
+import type { HistoryEntry } from './lib/history';
 
 const option = (n: number) => screen.getByLabelText(`Option ${n}`);
 const button = (name: string) => screen.getByRole('button', { name });
 const heading = () => screen.getByRole('heading', { level: 2 });
+const storedHistory = (): { version: number; entries: HistoryEntry[] } =>
+  JSON.parse(localStorage.getItem('optionHistory') ?? 'null');
 const values = () =>
   screen
     .getAllByRole('textbox')
@@ -320,5 +324,140 @@ describe('App', () => {
     await user.click(button('Toggle dark mode'));
     expect(localStorage.getItem('darkMode')).toBe('true');
     expect(document.body).toHaveClass('dark-mode');
+  });
+
+  it('records each distinct option once per Decide', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), 'Pizza');
+    await user.type(option(2), 'pizza ');
+    await user.click(button('Add option'));
+    await user.type(option(3), 'Sushi');
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    expect(
+      storedHistory().entries.map(({ key, count }) => ({ key, count })),
+    ).toEqual([
+      { key: 'pizza', count: 1 },
+      { key: 'sushi', count: 1 },
+    ]);
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('Decide'));
+    expect(
+      storedHistory().entries.map(({ key, count }) => ({ key, count })),
+    ).toEqual([
+      { key: 'pizza', count: 2 },
+      { key: 'sushi', count: 2 },
+    ]);
+  });
+
+  it('counts differently capitalised spellings as one option', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), 'ßeta');
+    await user.type(option(2), 'SSETA');
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    expect(storedHistory().entries).toEqual([
+      { key: 'sseta', label: 'SSETA', count: 1, lastUsed: expect.any(Number) },
+    ]);
+  });
+
+  it('does not record while editing', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    await user.click(button('Add option'));
+    await user.click(button('Remove option 3'));
+    expect(localStorage.getItem('optionHistory')).toBeNull();
+  });
+
+  it('does not record on Again, Clear or a shared link', async () => {
+    window.history.replaceState(null, '', '/?0=Tea&1=Coffee');
+    const user = userEvent.setup();
+    render(<App />);
+    expect(localStorage.getItem('optionHistory')).toBeNull();
+    vi.spyOn(Math, 'random')
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0.5)
+      .mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    const recorded = storedHistory();
+    await user.click(button('Again'));
+    expect(storedHistory()).toEqual(recorded);
+    expect(recorded.entries.map(({ key, count }) => ({ key, count }))).toEqual([
+      { key: 'coffee', count: 1 },
+      { key: 'tea', count: 1 },
+    ]);
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('Clear'));
+    expect(storedHistory()).toEqual(recorded);
+  });
+
+  it('counts an IDK result', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.01);
+    await user.click(button('Decide'));
+    expect(heading()).toHaveTextContent(IDK_TEXT);
+    expect(
+      storedHistory().entries.map(({ key, count }) => ({ key, count })),
+    ).toEqual([
+      { key: 'a', count: 1 },
+      { key: 'b', count: 1 },
+    ]);
+  });
+
+  it('keeps working when stored history is corrupt', async () => {
+    localStorage.setItem('optionHistory', '{nope');
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    expect(heading()).toHaveTextContent('A');
+    expect(storedHistory().entries).toHaveLength(2);
+  });
+
+  it('keeps working when storage is unavailable', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    expect(heading()).toHaveTextContent('A');
+    await user.click(button('Toggle dark mode'));
+    expect(document.body).toHaveClass('dark-mode');
+  });
+
+  it('writes history once per Decide under StrictMode', async () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    const user = userEvent.setup();
+    render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+    expect(
+      write.mock.calls.filter(([key]) => key === 'optionHistory'),
+    ).toHaveLength(0);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    expect(
+      write.mock.calls.filter(([key]) => key === 'optionHistory'),
+    ).toHaveLength(1);
+    expect(storedHistory().entries.map((entry) => entry.count)).toEqual([1, 1]);
   });
 });

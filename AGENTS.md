@@ -4,7 +4,7 @@
 
 ## Layout
 
-- `src/` - React app: `App.tsx`, `components/`, `lib/` (decision and share logic with their tests), `service-worker.ts`, `test/` (Vitest setup)
+- `src/` - React app: `App.tsx`, `components/`, `lib/` (decision, share and option-history logic with their tests), `service-worker.ts`, `test/` (Vitest setup)
 - `index.html` - Vite entry at the repo root
 - `public/` - icons, `manifest.json`, `serve.json` (cache headers for the app container)
 - `vite.config.ts` - Vite, Vitest and PWA (Workbox injectManifest) config

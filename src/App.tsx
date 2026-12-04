@@ -13,6 +13,12 @@ import {
 } from './lib/decision';
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
+import {
+  loadHistory,
+  recordUsage,
+  saveHistory,
+  type HistoryEntry,
+} from './lib/history';
 
 type Option = { id: string; value: string };
 type View = 'options' | 'result';
@@ -41,6 +47,7 @@ const App = () => {
   const [darkMode, setDarkMode] = useState(() =>
     document.body.classList.contains('dark-mode'),
   );
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
 
   const inputRefs = useRef(new Map<string, HTMLInputElement>());
   const focusId = useRef<string | null>(null);
@@ -81,7 +88,11 @@ const App = () => {
   }, [view]);
 
   useLayoutEffect(() => {
-    localStorage.setItem('darkMode', JSON.stringify(darkMode));
+    try {
+      localStorage.setItem('darkMode', JSON.stringify(darkMode));
+    } catch {
+      // Storage unavailable: the theme still applies for this session.
+    }
     document.body.classList.toggle('dark-mode', darkMode);
   }, [darkMode]);
 
@@ -120,9 +131,15 @@ const App = () => {
     setOptions((prev) => prev.filter((option) => option.id !== id));
   };
 
+  const updateHistory = (next: HistoryEntry[]) => {
+    setHistory(next);
+    saveHistory(next);
+  };
+
   const clickGoHandler = () => {
     const values = options.map((option) => option.value);
     if (filledValues(values).length === 0) return;
+    updateHistory(recordUsage(history, values));
     setOutput(pickResult(values));
     setRoll((r) => r + 1);
     setView('result');
