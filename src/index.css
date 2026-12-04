@@ -1,70 +1,49 @@
 :root {
-  color-scheme: light dark;
-  --font-family: Tahoma, Helvetica, sans-serif;
+  color-scheme: light;
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --transition: 160ms ease-in-out;
-
-  --background: #eee;
-  --text-color: #111d15;
-  --text-color-dark: #072030;
-  --input-color: #fff;
-  --input-placeholder-color: #696969;
-  --input-focus-color: #fff;
-
-  --shadow-color: #001420;
-  --text-color-button: #eeeeee;
-
-  --button-active-color: #20f8db;
-
-  --result-button-color: #04c8ae;
-  --result-button-hover-color: #05fad9;
-  --reset-button-color: #9c162f;
-  --reset-button-hover-color: #c91d3c;
-  --share-button-color: #751bb1;
-  --share-button-hover-color: #9221de;
-  --add-button-color: #50e150;
-  --add-button-hover-color: #6ef16e;
-  --remove-button-color: #9c162f;
-  --remove-button-hover-color: #c91d3c;
+  --bg: #f6f5fa;
+  --surface: #ffffff;
+  --line: #e3e0ee;
+  --text: #1a1528;
+  --muted: #645d7c;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-ink: #ffffff;
+  --accent-soft: #7c3aed17;
+  --focus-ring: #7c3aed;
 }
 
 * {
   margin: 0;
+  box-sizing: border-box;
 }
 
 body {
   font-family: var(--font-family);
   margin: 0;
   padding: 0;
-  background-color: var(--background);
-  height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
 }
 
-#root {
-  height: 100%;
-}
-
-.shadow {
-  box-shadow: 2px 2px 4px var(--shadow-color);
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .dark-mode {
-  --background: #000d15;
-  --text-color: #eeeeee;
-  --text-color-dark: #072030;
-  --input-color: #051b29;
-  --input-placeholder-color: #dddddd69;
-  --input-focus-color: #1a313f;
-
-  --button-active-color: #078879;
-
-  --result-button-color: #024c42;
-  --result-button-hover-color: #017365;
-  --reset-button-color: #4c0b17;
-  --reset-button-hover-color: #540d1a;
-  --share-button-color: #47106b;
-  --share-button-hover-color: #571f7d;
-  --add-button-color: #268826;
-  --add-button-hover-color: #359b35;
-  --remove-button-color: #4c0b17;
-  --remove-button-hover-color: #540d1a;
+  color-scheme: dark;
+  --bg: #110e1b;
+  --surface: #1a1628;
+  --line: #3a3354;
+  --text: #ece9f5;
+  --muted: #9a93b2;
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-ink: #1a0b3a;
+  --accent-soft: #a78bfa22;
+  --focus-ring: #a78bfa;
 }

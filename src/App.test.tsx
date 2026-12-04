@@ -52,7 +52,7 @@ describe('App', () => {
     await fillTwo(user);
     const length = window.history.length;
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(heading()).toHaveTextContent('A');
     expect(heading()).toHaveFocus();
     expect(screen.queryByLabelText('Option 1')).toBeNull();
@@ -66,11 +66,11 @@ describe('App', () => {
     render(<App />);
     await fillTwo(user);
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
-    await user.click(button('Back'));
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
     expect(await screen.findByLabelText('Option 1')).toHaveValue('A');
     expect(option(2)).toHaveValue('B');
-    expect(button('GO')).toHaveFocus();
+    expect(button('Decide')).toHaveFocus();
   });
 
   it('re-rolls and remounts the result on Again', async () => {
@@ -86,7 +86,7 @@ describe('App', () => {
       .mockReturnValueOnce(0.9)
       .mockReturnValueOnce(0.01)
       .mockReturnValueOnce(0.02);
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(heading()).toHaveTextContent('A');
     const length = window.history.length;
     const first = heading();
@@ -116,11 +116,11 @@ describe('App', () => {
     const user = userEvent.setup();
     render(<App />);
     const length = window.history.length;
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     await user.type(option(1), '   ');
     await user.type(option(2), '   ');
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(window.history.state).toBeNull();
     expect(window.history.length).toBe(length);
@@ -131,10 +131,10 @@ describe('App', () => {
     render(<App />);
     await user.type(option(1), 'A');
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(heading()).toHaveTextContent('A');
     expect(window.location.search).toBe('');
-    await user.click(button('Back'));
+    await user.click(button('Edit options'));
     expect(await screen.findByLabelText('Option 1')).toHaveValue('A');
   });
 
@@ -144,9 +144,9 @@ describe('App', () => {
     await user.type(option(1), '•••');
     await user.type(option(2), 'B');
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(heading()).toHaveTextContent('•••');
-    await user.click(button('Back'));
+    await user.click(button('Edit options'));
     await screen.findByLabelText('Option 1');
     act(() => {
       window.dispatchEvent(
@@ -172,9 +172,9 @@ describe('App', () => {
       ['A', 'B', ''],
     ],
     [
-      'Reset',
+      'Clear',
       async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(button('Reset'));
+        await user.click(button('Clear'));
       },
       ['', ''],
     ],
@@ -183,8 +183,8 @@ describe('App', () => {
     render(<App />);
     await fillTwo(user);
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
-    await user.click(button('Back'));
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
     await screen.findByLabelText('Option 1');
     await change(user);
     window.history.replaceState({ view: 'result' }, '');
@@ -211,11 +211,11 @@ describe('App', () => {
     const user = userEvent.setup();
     render(<App />);
     vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-    await user.click(button('GO'));
+    await user.click(button('Decide'));
     expect(heading()).toHaveTextContent('Tea');
-    await user.click(button('Back'));
+    await user.click(button('Edit options'));
     await screen.findByLabelText('Option 1');
-    await user.click(button('Reset'));
+    await user.click(button('Clear'));
     expect(option(1)).toHaveValue('');
     expect(option(2)).toHaveValue('');
     expect(window.location.search).toBe('');
@@ -244,7 +244,7 @@ describe('App', () => {
       render(<App />);
       await fillTwo(user);
       vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
-      await user.click(button('GO'));
+      await user.click(button('Decide'));
       await user.click(button('Share'));
       expect(await screen.findByRole('status')).toHaveTextContent(status);
       expect(writeText).toHaveBeenCalledWith(

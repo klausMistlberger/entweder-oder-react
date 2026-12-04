@@ -6,7 +6,6 @@ interface InputProps {
   id: string;
   index: number;
   ref: React.Ref<HTMLInputElement>;
-  placeholder: string;
   value: string;
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   removeOption: (id: string) => void;
@@ -17,18 +16,20 @@ const Input = ({
   id,
   index,
   ref,
-  placeholder,
   value,
   onChange,
   removeOption,
   options,
 }: InputProps) => {
   return (
-    <div className={classes['input-container']}>
+    <div className={classes.row}>
+      <span className={classes.num} aria-hidden="true">
+        {index + 1}
+      </span>
       <input
         type="text"
-        className={`${classes.input} shadow`}
-        placeholder={placeholder}
+        className={classes.input}
+        placeholder={`Option ${index + 1}`}
         id={id}
         aria-label={`Option ${index + 1}`}
         ref={ref}

@@ -1,14 +1,18 @@
 .button-add {
-  align-self: center;
-  width: 3em;
-  height: 3em;
-  border: 1px solid var(--add-button-hover-color);
-  border-radius: 50%;
-  font-weight: 700;
-  background-color: var(--add-button-color);
-  transition: background-color var(--transition);
+  height: 52px;
+  width: 100%;
+  border-radius: 14px;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
 }
 
 .button-add:hover {
-  background-color: var(--add-button-hover-color);
+  color: var(--text);
+  border-color: var(--muted);
 }

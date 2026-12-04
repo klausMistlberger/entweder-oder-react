@@ -9,13 +9,12 @@ import { EMPTY_OUTPUT, filledValues, pickResult } from './lib/decision';
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 
-type Option = { id: string; value: string; placeholder: string };
+type Option = { id: string; value: string };
 type View = 'options' | 'result';
 
 const createOption = (value = ''): Option => ({
   id: crypto.randomUUID(),
   value,
-  placeholder: '•••',
 });
 
 const SHARE_STATUS: Record<ShareOutcome, string> = {
@@ -163,7 +162,6 @@ const App = () => {
       id={option.id}
       index={index}
       ref={(element) => setInputRef(option.id, element)}
-      placeholder={option.placeholder}
       value={option.value}
       onChange={optionChangeHandler}
       removeOption={removeOption}
@@ -174,6 +172,12 @@ const App = () => {
   return (
     <div className="App">
       <header>
+        <div className="brand">
+          <span className="logo" aria-hidden="true">
+            ?
+          </span>
+          Decide for me
+        </div>
         <Expand
           duration={750}
           className="theme-toggle"
@@ -183,64 +187,65 @@ const App = () => {
           title="Toggle dark mode"
         />
       </header>
-      <h1>Decide for Me</h1>
 
       {view === 'options' ? (
-        <form className="form">
-          {inputs}
-          <AddOptionButton onClick={addOption} />
-          <button
-            type="button"
-            className="result-button shadow"
-            ref={goButtonRef}
-            onClick={clickGoHandler}
-          >
-            GO
-          </button>
-        </form>
-      ) : (
         <>
-          <Result key={roll} text={output} />
-          <button
-            type="button"
-            className="result-button shadow"
-            onClick={clickAgainHandler}
-          >
-            Again
-          </button>
+          <h1>Can't decide?</h1>
+          <p className="subtitle">Add your options. We'll pick one.</p>
+          <form className="form list">
+            {inputs}
+            <AddOptionButton onClick={addOption} />
+          </form>
         </>
+      ) : (
+        <Result key={roll} text={output} />
       )}
 
-      <div className="utility-button-container">
+      <div className="actions">
         {view === 'options' ? (
           <button
             type="button"
-            className="utility-button reset-button shadow"
-            onClick={clickResetHandler}
+            className="primary"
+            ref={goButtonRef}
+            onClick={clickGoHandler}
           >
-            Reset
+            Decide
           </button>
         ) : (
-          <button
-            type="button"
-            className="utility-button back-button shadow"
-            onClick={clickBackHandler}
-          >
-            Back
+          <button type="button" className="primary" onClick={clickAgainHandler}>
+            Again
           </button>
         )}
-        <button
-          type="button"
-          className="utility-button share-button shadow"
-          onClick={clickShareHandler}
-        >
-          Share
-        </button>
+        <div className="secondary">
+          {view === 'options' ? (
+            <button type="button" className="ghost" onClick={clickResetHandler}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              Clear
+            </button>
+          ) : (
+            <button type="button" className="ghost" onClick={clickBackHandler}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              Edit options
+            </button>
+          )}
+          <button type="button" className="ghost" onClick={clickShareHandler}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v13M7 8l5-5 5 5" />
+              <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+            </svg>
+            Share
+          </button>
+        </div>
+        <p className="share-status" role="status">
+          {shareStatus}
+        </p>
+        <footer className="version">v{__APP_VERSION__}</footer>
       </div>
-      <p className="share-status" role="status">
-        {shareStatus}
-      </p>
-      <footer className="version">v{__APP_VERSION__}</footer>
     </div>
   );
 };
