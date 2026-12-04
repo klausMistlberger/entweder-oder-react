@@ -4,6 +4,7 @@ import '@theme-toggles/react/styles/expand.css';
 import { Expand } from '@theme-toggles/react';
 import AddOptionButton from './components/ButtonAdd';
 import Input from './components/Input';
+import OptionHistory from './components/OptionHistory';
 import QuickAdd from './components/QuickAdd';
 import Result from './components/Result';
 import {
@@ -15,15 +16,17 @@ import {
 import { shareLink, type ShareOutcome } from './lib/share';
 import { buildShareUrl, parseShareParams } from './lib/shareUrl';
 import {
+  historyKey,
   loadHistory,
   quickAddItems,
   recordUsage,
+  removeEntry,
   saveHistory,
   type HistoryEntry,
 } from './lib/history';
 
 type Option = { id: string; value: string };
-type View = 'options' | 'result';
+type View = 'options' | 'result' | 'history';
 
 const createOption = (value = ''): Option => ({
   id: crypto.randomUUID(),
@@ -56,6 +59,10 @@ const App = () => {
   const goButtonRef = useRef<HTMLButtonElement>(null);
   const quickAddRef = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const historyListRef = useRef<HTMLUListElement>(null);
+  const focusHistoryRow = useRef<number | null>(null);
   const rollRef = useRef(roll);
   const prevViewRef = useRef<View>(view);
 
@@ -64,13 +71,20 @@ const App = () => {
   }, [roll]);
 
   useEffect(() => {
-    if (window.history.state?.view === 'result') {
+    if (
+      window.history.state?.view === 'result' ||
+      window.history.state?.view === 'history'
+    ) {
       window.history.replaceState(null, '', window.location.href);
     }
   }, []);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
+      if (event.state?.view === 'history') {
+        setView('history');
+        return;
+      }
       if (event.state?.view === 'result' && rollRef.current > 0) {
         setView('result');
       } else if (event.state?.view === 'result') {
@@ -87,6 +101,9 @@ const App = () => {
   useEffect(() => {
     if (prevViewRef.current === 'result' && view === 'options') {
       goButtonRef.current?.focus();
+    }
+    if (prevViewRef.current === 'history' && view === 'options') {
+      historyButtonRef.current?.focus();
     }
     prevViewRef.current = view;
   }, [view]);
@@ -114,6 +131,17 @@ const App = () => {
     else goButtonRef.current?.focus();
     focusChip.current = null;
   }, [options]);
+
+  useEffect(() => {
+    if (focusHistoryRow.current === null) return;
+    const rows = historyListRef.current?.querySelectorAll('li');
+    if (rows?.length)
+      rows[Math.min(focusHistoryRow.current, rows.length - 1)]
+        ?.querySelector('button')
+        ?.focus();
+    else backButtonRef.current?.focus();
+    focusHistoryRow.current = null;
+  }, [history]);
 
   const setInputRef = (id: string, element: HTMLInputElement | null) => {
     if (element) inputRefs.current.set(id, element);
@@ -191,6 +219,30 @@ const App = () => {
     window.history.back();
   };
 
+  const openHistoryHandler = () => {
+    setView('history');
+    window.history.pushState({ view: 'history' }, '', window.location.href);
+  };
+
+  const historyAddHandler = (label: string) => {
+    if (
+      !options.some((option) => historyKey(option.value) === historyKey(label))
+    )
+      addLabel(label);
+    window.history.back();
+  };
+
+  const historyRemoveHandler = (key: string, index: number) => {
+    focusHistoryRow.current = index;
+    updateHistory(removeEntry(history, key));
+  };
+
+  const clickClearHistoryHandler = () => {
+    if (!window.confirm('Clear the whole history?')) return;
+    updateHistory([]);
+    backButtonRef.current?.focus();
+  };
+
   const clickResetHandler = () => {
     setOptions([createOption(), createOption()]);
     setOutput(EMPTY_OUTPUT);
@@ -230,14 +282,36 @@ const App = () => {
           </span>
           Decide for me
         </div>
-        <Expand
-          duration={750}
-          className="theme-toggle"
-          toggled={darkMode}
-          onClick={() => setDarkMode((d) => !d)}
-          aria-label="Toggle dark mode"
-          title="Toggle dark mode"
-        />
+        <div className="header-actions">
+          {view === 'options' && (
+            <button
+              type="button"
+              className="icon-button"
+              ref={historyButtonRef}
+              aria-label="History"
+              title="History"
+              onClick={openHistoryHandler}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="22"
+                height="22"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </button>
+          )}
+          <Expand
+            duration={750}
+            className="theme-toggle"
+            toggled={darkMode}
+            onClick={() => setDarkMode((d) => !d)}
+            aria-label="Toggle dark mode"
+            title="Toggle dark mode"
+          />
+        </div>
       </header>
 
       {view === 'options' ? (
@@ -257,6 +331,13 @@ const App = () => {
             onAdd={quickAddHandler}
           />
         </>
+      ) : view === 'history' ? (
+        <OptionHistory
+          entries={history}
+          onAdd={historyAddHandler}
+          onRemove={historyRemoveHandler}
+          listRef={historyListRef}
+        />
       ) : (
         <Result
           key={roll}
@@ -267,48 +348,94 @@ const App = () => {
       )}
 
       <div className="actions">
-        {view === 'options' ? (
-          <button
-            type="button"
-            className="primary"
-            ref={goButtonRef}
-            onClick={clickGoHandler}
-          >
-            Decide
-          </button>
-        ) : (
-          <button type="button" className="primary" onClick={clickAgainHandler}>
-            Again
-          </button>
-        )}
-        <div className="secondary">
-          {view === 'options' ? (
-            <button type="button" className="ghost" onClick={clickResetHandler}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                <path d="M3 3v5h5" />
-              </svg>
-              Clear
-            </button>
-          ) : (
-            <button type="button" className="ghost" onClick={clickBackHandler}>
+        {view === 'history' ? (
+          <div className="secondary">
+            <button
+              type="button"
+              className="ghost"
+              ref={backButtonRef}
+              onClick={clickBackHandler}
+            >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              Edit options
+              Back
             </button>
-          )}
-          <button type="button" className="ghost" onClick={clickShareHandler}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3v13M7 8l5-5 5 5" />
-              <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-            </svg>
-            Share
-          </button>
-        </div>
-        <p className="share-status" role="status">
-          {shareStatus}
-        </p>
+            {history.length > 0 && (
+              <button
+                type="button"
+                className="ghost"
+                onClick={clickClearHistoryHandler}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+                </svg>
+                Clear history
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {view === 'options' ? (
+              <button
+                type="button"
+                className="primary"
+                ref={goButtonRef}
+                onClick={clickGoHandler}
+              >
+                Decide
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                onClick={clickAgainHandler}
+              >
+                Again
+              </button>
+            )}
+            <div className="secondary">
+              {view === 'options' ? (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={clickResetHandler}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                  Clear
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={clickBackHandler}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 18-6-6 6-6" />
+                  </svg>
+                  Edit options
+                </button>
+              )}
+              <button
+                type="button"
+                className="ghost"
+                onClick={clickShareHandler}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v13M7 8l5-5 5 5" />
+                  <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+                </svg>
+                Share
+              </button>
+            </div>
+            <p className="share-status" role="status">
+              {shareStatus}
+            </p>
+          </>
+        )}
         <footer className="version">v{__APP_VERSION__}</footer>
       </div>
     </div>

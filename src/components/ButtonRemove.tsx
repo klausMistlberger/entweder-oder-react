@@ -1,7 +1,8 @@
 import classes from './ButtonRemove.module.css';
 
 interface ButtonRemoveProps {
-  index: number;
+  label: string;
+  title?: string;
   onRemove: () => void;
 }
 
@@ -9,8 +10,8 @@ const ButtonRemove = (props: ButtonRemoveProps) => {
   return (
     <button
       type="button"
-      title="remove option"
-      aria-label={`Remove option ${props.index + 1}`}
+      title={props.title ?? 'remove option'}
+      aria-label={props.label}
       onClick={props.onRemove}
       className={classes['remove-button']}
     >

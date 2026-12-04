@@ -589,4 +589,204 @@ describe('App', () => {
     expect(button('Add Pizza')).toBeInTheDocument();
     expect(localStorage.getItem('optionHistory')).toBe(snapshot);
   });
+
+  it('opens the history from the header and lists options most used first', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'History' }),
+    ).toHaveFocus();
+    expect(
+      within(screen.getByRole('list', { name: 'Saved options' }))
+        .getAllByRole('button', { name: /^Add / })
+        .map((row) => row.getAttribute('aria-label')),
+    ).toEqual(['Add Pizza', 'Add Burger', 'Add Sushi']);
+    expect(window.history.state).toEqual({ view: 'history' });
+  });
+
+  it('adds a history option and returns to the options', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    await user.click(button('Add Burger'));
+    expect(await screen.findByLabelText('Option 1')).toHaveValue('Burger');
+    expect(button('History')).toHaveFocus();
+  });
+
+  it('returns without duplicating an option already listed', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const snapshot = localStorage.getItem('optionHistory');
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(option(1), 'burger');
+    await user.click(button('History'));
+    await user.click(button('Add Burger'));
+    await screen.findByLabelText('Option 1');
+    expect(values()).toEqual(['burger', '']);
+    expect(localStorage.getItem('optionHistory')).toBe(snapshot);
+  });
+
+  it('removes a single option and moves focus to the next row', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    await user.click(button('Remove Burger from history'));
+    expect(
+      within(screen.getByRole('list', { name: 'Saved options' }))
+        .getAllByRole('button', { name: /^Add / })
+        .map((row) => row.getAttribute('aria-label')),
+    ).toEqual(['Add Pizza', 'Add Sushi']);
+    expect(button('Add Sushi')).toHaveFocus();
+    expect(storedHistory().entries.map((entry) => entry.key)).toEqual([
+      'pizza',
+      'sushi',
+    ]);
+  });
+
+  it('clears the history only after confirmation', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    await user.click(button('Clear history'));
+    expect(
+      within(screen.getByRole('list', { name: 'Saved options' })).getAllByRole(
+        'listitem',
+      ),
+    ).toHaveLength(3);
+    confirm.mockReturnValueOnce(true);
+    await user.click(button('Clear history'));
+    expect(
+      screen.getByText('No options yet. Options you decide on show up here.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear history' })).toBeNull();
+    expect(button('Back')).toHaveFocus();
+    expect(storedHistory().entries).toEqual([]);
+  });
+
+  it('shows the empty state without history', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    expect(
+      screen.getByText('No options yet. Options you decide on show up here.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear history' })).toBeNull();
+  });
+
+  it('follows Back and Forward into the history', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(button('History'));
+    act(() =>
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null })),
+    );
+    expect(option(1)).toBeInTheDocument();
+    act(() =>
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'history' } }),
+      ),
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'History' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a reachable result when passing through the history', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('History'));
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
+    window.history.replaceState({ view: 'result' }, '');
+    act(() =>
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      ),
+    );
+    expect(heading()).toHaveTextContent('A');
+  });
+
+  it('invalidates the result after adding from the history', async () => {
+    seed(['sushi', 1], ['pizza', 3], ['burger', 2]);
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('History'));
+    await user.click(button('Add Pizza'));
+    await screen.findByLabelText('Option 1');
+    window.history.replaceState({ view: 'result' }, '');
+    act(() =>
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      ),
+    );
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(values()).toEqual(['A', 'B', 'Pizza']);
+    expect(window.history.state).toBeNull();
+  });
+
+  it('keeps options and result validity when deleting or clearing history', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillTwo(user);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0);
+    await user.click(button('Decide'));
+    await user.click(button('Edit options'));
+    await screen.findByLabelText('Option 1');
+    await user.click(button('History'));
+    await user.click(button('Remove B from history'));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await user.click(button('Clear history'));
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
+    expect(values()).toEqual(['A', 'B']);
+    window.history.replaceState({ view: 'result' }, '');
+    act(() =>
+      window.dispatchEvent(
+        new PopStateEvent('popstate', { state: { view: 'result' } }),
+      ),
+    );
+    expect(heading()).toHaveTextContent('A');
+  });
+
+  it('opens the history once under StrictMode', async () => {
+    window.history.pushState(null, '', '/');
+    const user = userEvent.setup();
+    render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    );
+    const length = window.history.length;
+    await user.click(button('History'));
+    expect(window.history.length).toBe(length + 1);
+    expect(window.history.state).toEqual({ view: 'history' });
+    await user.click(button('Back'));
+    await screen.findByLabelText('Option 1');
+    expect(button('History')).toHaveFocus();
+  });
+
+  it('shows the options when reloaded on the history entry', () => {
+    window.history.replaceState({ view: 'history' }, '', '/');
+    render(<App />);
+    expect(option(1)).toBeInTheDocument();
+    expect(window.history.state).toBeNull();
+  });
 });

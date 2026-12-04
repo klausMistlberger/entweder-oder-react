@@ -38,7 +38,10 @@ const Input = ({
       />
 
       {options > 2 && (
-        <ButtonRemove index={index} onRemove={() => removeOption(id)} />
+        <ButtonRemove
+          label={`Remove option ${index + 1}`}
+          onRemove={() => removeOption(id)}
+        />
       )}
     </div>
   );
